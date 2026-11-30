@@ -104,6 +104,7 @@
     <div class="qg-footer">2026/11 門市內部速讀｜價格、活動期間、FE 資格與實際可辦狀態仍以當期系統／正式公告為準。</div>
   </div>`;
 
+  window.cayaArchivedGuide = '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px/1.65 system-ui}button{display:none}'+STYLE+'</style>'+HTML+'</html>';
   window.cayaApplyNovember = function(html, bundle) {
     const base = prior(html, bundle);
     if (bundle?.month !== '2026-11') return base;
