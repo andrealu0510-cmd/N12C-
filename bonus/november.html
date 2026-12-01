@@ -76,8 +76,7 @@
       const tr=el('tr');
       tr.append(el('td',item.category));
       const name=el('th',item.name);name.scope='row';tr.append(name);
-      for(const amount of item.amounts)tr.append(el('td','NT</body></html>
-+cash.format(amount)));
+      for(const amount of item.amounts)tr.append(el('td','NT\u0024'+cash.format(amount)));
       body.append(tr);
     }
     table.append(body);
