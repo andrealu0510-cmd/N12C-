@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>北一二C｜11月台獎・九店與全區達成</title><link rel="stylesheet" href="november.css?v=1102-1"></head><body>
-<header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><button id="logout" hidden>登出</button></header>
+<header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login"><small>2026年11月 · 11/02啟用</small><h1 id="loginTitle">門市閱讀版</h1><p>沿用原本閱讀密碼；管理員帳密維持不變。</p><form id="loginForm"><label id="employeeWrap" hidden>管理員員編<input id="employee" value="5512297" autocomplete="username"></label><label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label><button id="loginSubmit" class="primary">登入11月看板</button><p id="loginError" class="error" role="alert"></p></form><a id="modeLink" href="?admin=1">管理員登入 →</a></section>
 <div id="workspace" hidden>
@@ -16,7 +16,103 @@
 <details class="panel"><summary>Excel原表對帳｜不被機款試算取代</summary><p>原表實際總獎金、月末推估總獎金、排名與Y／N照原值。上方僅選定11組，不含其餘競賽組、空機及排名權數。</p><div id="rawTable" class="tablewrap"></div></details>
 <details class="panel"><summary>暫估目標與11月分組規則</summary><div id="assumptions"></div><p>11/02是本看板啟用日；上傳採11月月累計，包含11/01有效上線。每組目標先借10月，不把10月實績搬進11月。</p><button id="backupButton" hidden>備份本月資料</button></details>
 <p class="legal">僅供內部管理｜資料保存於共用服務。每日仍由管理員上傳來源Excel；網站不會自行連線公司系統取檔。畫面約30秒檢查更新。</p>
-</div></main>
+</div><section id="sdWorkspace" class="panel" hidden aria-labelledby="sdTitle">
+<div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列</h1>
+<p>12 月正式目標尚未更新。本頁只列獎勵級距與金額，不顯示實績、達成率或推估台獎。</p></div>
+<label>獎勵對象 <select id="sdRole"><option value="manager">店長</option><option value="supervisor">督導</option><option value="sales">同仁</option></select></label></div>
+<p id="sdScope"></p><div id="sdTable" class="tablewrap" tabindex="0" aria-label="重點 SD 獎勵金額，可橫向捲動"></div>
+<p id="sdNotes" class="legal"></p>
+</section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script src="november-ui.js?v=1102-2"></script></body></html>
+<script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+(()=>{
+  const $=id=>document.getElementById(id);
+  const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
+  const dec='?period=2026-12&admin=1', nov='?period=2026-11&admin=1';
+  const entry=$('sdPeriodLink');
+  if(admin||december){entry.hidden=false;entry.href=december?nov:dec;entry.textContent=december?'11 月達成':'12 月重點 SD 系列';}
+  if(!december){
+    const script=document.createElement('script');script.src='november-ui.js?v=1102-2';document.body.append(script);return;
+  }
+  document.title='北一二C｜12 月重點 SD 系列';
+  $('login').querySelector('small').textContent='2026 年 12 月 · 台獎金額';
+  $('loginTitle').textContent='12 月重點 SD 系列';
+  $('login').querySelector('p').textContent=admin?'沿用原管理員帳號登入；店長、督導、同仁是獎勵表分類。':'此獎勵表僅供管理員查閱。';
+  $('modeLink').href=admin?nov:dec;
+  $('modeLink').textContent=admin?'返回 11 月達成 →':'管理員登入 →';
+  if(!admin){$('loginForm').hidden=true;return;}
+  $('employeeWrap').hidden=false;
+  $('loginSubmit').textContent='登入查看 12 月獎勵';
+  $('personalLink').href='personal.html?admin=1';
+  $('octoberLink').href='./?admin=1&period=2026-10';
+  const base='https://zgpuuliqtrpdjerniyio.supabase.co/functions/v1/';
+  const key='n12c-bonus-session', names=['manager','supervisor','sales'];
+  const cash=new Intl.NumberFormat('zh-TW');
+  let token=null, rules=null, attempt=0;
+  async function get(path,body){
+    const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
+    const r=await fetch(base+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers,body:body===undefined?undefined:JSON.stringify(body)});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(data.error||'暫時無法讀取，請再試一次。');
+    return data;
+  }
+  function reset(msg=''){
+    attempt++;token=null;rules=null;
+    try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
+    $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
+    $('password').value='';$('sdTable').replaceChildren();$('sdScope').textContent='';$('sdNotes').textContent='';$('loginError').textContent=msg;
+  }
+  function el(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;}
+  function render(role){
+    if(!rules||!names.includes(role))return;
+    const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
+    const unit=role==='sales'?'（元／門）':'（元／組）';
+    for(const label of ['類別','競賽機型',...d.tiers.map(t=>t+unit),'空機（元／台）']){
+      const th=el('th',label);th.scope='col';row.append(th);
+    }
+    head.append(row);table.append(head);
+    for(const item of d.rows){
+      const tr=el('tr');
+      tr.append(el('td',item.category));
+      const name=el('th',item.name);name.scope='row';tr.append(name);
+      for(const amount of item.amounts)tr.append(el('td','NT</body></html>
++cash.format(amount)));
+      body.append(tr);
+    }
+    table.append(body);
+    $('sdScope').textContent=d.unit;
+    $('sdTable').replaceChildren(table);
+    $('sdNotes').textContent='依 12 月 DS 手機銷售獎勵辦法第 '+d.source+' 頁。D+30 結算，依各角色原辦法取競賽總獎金前 80%；同額時依 KPI 總達成率排名。'+d.note;
+  }
+  async function show(s){
+    if(s?.role!=='admin'||!s.token||!(Date.parse(s.expires_at)>Date.now()))throw Error('請以原管理員帳號登入。');
+    const current=++attempt;token=s.token;
+    const data=await get('n12c-bonus-december-sd/data');
+    if(current!==attempt)return;
+    if(data.period!=='2026-12'||!names.every(k=>data.roles?.[k]?.rows?.length===19))throw Error('12 月金額資料格式不符，未顯示。');
+    rules=data.roles;
+    try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
+    render($('sdRole').value);
+    $('login').hidden=true;$('sdWorkspace').hidden=false;$('logout').hidden=false;
+  }
+  $('sdRole').onchange=e=>render(e.target.value);
+  $('togglePassword').onclick=()=>{const pass=$('password');pass.type=pass.type==='password'?'text':'password';$('togglePassword').textContent=pass.type==='password'?'顯示':'隱藏';};
+  $('logout').onclick=async()=>{const revoke=get('n12c-bonus-api/logout',{});reset();try{await revoke;}catch{}};
+  $('loginForm').onsubmit=async e=>{
+    e.preventDefault();const submit=$('loginSubmit');if(submit.disabled)return;submit.disabled=true;$('loginError').textContent='';
+    try{
+      const password=$('password').value;$('password').value='';token=null;
+      const s=await get('n12c-bonus-api/admin-login',{employee_id:$('employee').value.trim(),password});
+      await show(s);
+    }catch(err){reset(err.message);}finally{submit.disabled=false;}
+  };
+  (async()=>{try{
+    const s=JSON.parse(sessionStorage.getItem(key)||'null');
+    if(s?.role==='admin'&&Date.parse(s.expires_at)>Date.now()){
+      $('loginSubmit').disabled=true;
+      try{await show(s);}finally{$('loginSubmit').disabled=false;}
+    }
+  }catch(err){reset(err.message);}})();
+})();
+</script></body></html>
