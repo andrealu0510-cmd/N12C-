@@ -1,4 +1,10 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>北一二C｜11月台獎・九店與全區達成</title><link rel="stylesheet" href="november.css?v=1102-1"></head><body>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>北一二C｜11月台獎・九店與全區達成</title><link rel="stylesheet" href="november.css?v=1102-1"><style>
+#sdWorkspace .sd-role-group{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+#sdWorkspace .sd-role-group button{min-width:5rem;min-height:2.5rem}
+#sdWorkspace .sd-role-group button[aria-pressed="true"]{background:#184f69;color:#fff;border-color:#184f69}
+#sdWorkspace .sd-role-group button:focus-visible{outline:2px solid #184f69;outline-offset:2px}
+#sdWorkspace #sdTable th[scope="row"]{text-align:left}
+</style></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login"><small>2026年11月 · 11/02啟用</small><h1 id="loginTitle">門市閱讀版</h1><p>沿用原本閱讀密碼；管理員帳密維持不變。</p><form id="loginForm"><label id="employeeWrap" hidden>管理員員編<input id="employee" value="5512297" autocomplete="username"></label><label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label><button id="loginSubmit" class="primary">登入11月看板</button><p id="loginError" class="error" role="alert"></p></form><a id="modeLink" href="?admin=1">管理員登入 →</a></section>
@@ -18,9 +24,12 @@
 <p class="legal">僅供內部管理｜資料保存於共用服務。每日仍由管理員上傳來源Excel；網站不會自行連線公司系統取檔。畫面約30秒檢查更新。</p>
 </div><section id="sdWorkspace" class="panel" hidden aria-labelledby="sdTitle">
 <div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列</h1>
-<p>12 月正式目標尚未更新。本頁只列獎勵級距與金額，不顯示實績、達成率或推估台獎。</p></div>
-<label>獎勵對象 <select id="sdRole"><option value="manager">店長</option><option value="supervisor">督導</option><option value="sales">同仁</option></select></label></div>
-<p id="sdScope"></p><div id="sdTable" class="tablewrap" tabindex="0" aria-label="重點 SD 獎勵金額，可橫向捲動"></div>
+<p>12 月正式目標尚未更新。本頁只列辦法中的獎勵級距與金額，不顯示實績達成率或推估台獎。</p></div></div>
+<div class="sd-role-group" id="sdRoleGroup" role="group" aria-label="選擇獎勵對象">
+<button type="button" id="sdManager" aria-pressed="true">店長</button>
+<button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
+<button type="button" id="sdSales" aria-pressed="false">同仁</button>
+</div><p id="sdScope" aria-live="polite"></p><div id="sdTable" class="tablewrap" tabindex="0" aria-label="重點 SD 獎勵金額，可橫向捲動"></div>
 <p id="sdNotes" class="legal"></p>
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
@@ -49,7 +58,8 @@
   const base='https://zgpuuliqtrpdjerniyio.supabase.co/functions/v1/';
   const key='n12c-bonus-session', names=['manager','supervisor','sales'];
   const cash=new Intl.NumberFormat('zh-TW');
-  let token=null, rules=null, attempt=0;
+  const roleButtons={manager:$('sdManager'),supervisor:$('sdSupervisor'),sales:$('sdSales')};
+  let token=null, rules=null, attempt=0, selectedRole='manager';
   async function get(path,body){
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
     const r=await fetch(base+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers,body:body===undefined?undefined:JSON.stringify(body)});
@@ -66,6 +76,8 @@
   function el(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;}
   function render(role){
     if(!rules||!names.includes(role))return;
+    selectedRole=role;
+    for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(name===role));
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
     const unit=role==='sales'?'（元／門）':'（元／組）';
     for(const label of ['類別','競賽機型',...d.tiers.map(t=>t+unit),'空機（元／台）']){
@@ -80,7 +92,7 @@
       body.append(tr);
     }
     table.append(body);
-    $('sdScope').textContent=d.unit;
+    $('sdScope').textContent=d.label+'｜'+d.unit;
     $('sdTable').replaceChildren(table);
     $('sdNotes').textContent='依 12 月 DS 手機銷售獎勵辦法第 '+d.source+' 頁。D+30 結算，依各角色原辦法取競賽總獎金前 80%；同額時依 KPI 總達成率排名。'+d.note;
   }
@@ -92,10 +104,10 @@
     if(data.period!=='2026-12'||!names.every(k=>data.roles?.[k]?.rows?.length===19))throw Error('12 月金額資料格式不符，未顯示。');
     rules=data.roles;
     try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
-    render($('sdRole').value);
+    render(selectedRole);
     $('login').hidden=true;$('sdWorkspace').hidden=false;$('logout').hidden=false;
   }
-  $('sdRole').onchange=e=>render(e.target.value);
+  for(const role of names)roleButtons[role].onclick=()=>render(role);
   $('togglePassword').onclick=()=>{const pass=$('password');pass.type=pass.type==='password'?'text':'password';$('togglePassword').textContent=pass.type==='password'?'顯示':'隱藏';};
   $('logout').onclick=async()=>{const revoke=get('n12c-bonus-api/logout',{});reset();try{await revoke;}catch{}};
   $('loginForm').onsubmit=async e=>{
