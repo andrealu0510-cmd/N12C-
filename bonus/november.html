@@ -42,6 +42,24 @@
   #sdBoardGrid th[scope=row]{font-size:14px}
   #sdGapGrid th,#sdGapGrid td{padding:6px}
 }
+#personalTools{margin:.8rem 0}
+#personalCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.personal-card{border:1px solid #c9dbd6;border-top:4px solid #327363;border-radius:8px;padding:10px 13px}
+.personal-card.no{border-top-color:#a32337}
+.personal-card h3,#personalPlan h3,#personalPlan h4{margin:0 0 6px}
+.personal-pick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:8px 0}
+.personal-pick small{display:block;flex-basis:100%;color:#42595d}
+.personal-link{border:0;background:transparent;padding:1px 0;text-align:left;text-decoration:underline;text-underline-offset:3px;color:#154e5c}
+.personal-yn{font-size:.85rem;display:inline-block;color:white;background:#52656a;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.personal-yn[data-award=N]{background:#a32337}.personal-yn[data-award=Y]{background:#086345}
+#sdAwards tr[data-award=N],#sdAwards tr[data-award=N] th{background:#fff2f4}
+#sdAwards .personal-met{color:#086345;font-weight:bold}#sdAwards .personal-gap{font-weight:bold}
+#personalPlan{background:#f3f8f7;border-left:4px solid #327363;border-radius:6px;padding:14px;margin-top:12px;scroll-margin-top:12px}
+#personalPlan:empty{display:none}#personalPlan h3 .personal-yn{margin-left:9px}#personalPlan h4{margin-top:12px}
+.personal-models{padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:8px 0}
+.personal-models li{background:white;border:1px solid #ceddd7;border-radius:6px;padding:8px 12px}
+.personal-models li>*{display:block}.personal-models b{color:#086345}.personal-models small{color:#486064}
+@media(max-width:780px){#personalCards,.personal-models{grid-template-columns:1fr}.personal-card{padding:8px 12px}.personal-pick{margin:4px 0}.personal-pick small{flex-basis:auto}}
 </style></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
@@ -96,6 +114,12 @@
 <h2 id="sdAwardsHeading">領獎進度</h2>
 <p id="sdAwardCount" aria-live="polite"></p>
 <label id="sdFilterWrap" hidden>篩選店點 <select id="sdStoreFilter"></select></label>
+<div id="personalTools" hidden>
+<div id="personalCards" aria-label="優先關注同仁"></div>
+<div class="sd-filters"><label>追分名單 <select id="personalFocus"><option value="all">全部同仁</option><option value="no">領獎 N</option><option value="first">未達 5,000 元</option><option value="second">已過第一檻，追 9,000 元</option><option value="zero">推估 0 元</option></select></label>
+<button id="personalExport" type="button">下載這份個人追分圖</button><a id="personalImage" target="_blank" rel="noopener" hidden>開啟原圖／手機長按儲存</a></div>
+<p id="personalExportStatus" role="status"></p>
+<p>差額依日報的「推估原始總獎金」計算。點同仁姓名可查看個人主攻機款。</p></div>
 <div id="sdAwards" class="tablewrap" tabindex="0" aria-label="報表獎金與排名"></div>
 <p class="legal">總獎金涵蓋原表全部競賽項目。推估原始總獎金未含排名權重。領獎 Y／N 依日報，同名次尚待依總 KPI 達成率排序，最終以營管 D+30 結算為準。</p>
 </section>
@@ -103,6 +127,7 @@
 <h2 id="sdProgressHeading">機款目標與進度</h2>
 <div class="sd-filters"><label id="sdSubjectWrap"><span id="sdSubjectLabel">店點</span> <select id="sdSubject"></select></label>
 <label>項目 <select id="sdMetric"><option value="line">上線數</option><option value="device">空機數</option></select></label></div>
+<div id="personalPlan" hidden aria-live="polite"></div>
 <p id="sdMetricNote"></p>
 <div id="sdProgress" class="tablewrap" tabindex="0" aria-label="逐機款實績與達成率"></div>
 </section>
@@ -111,7 +136,7 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="december-store-board.js?v=20261205-1"></script><script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261205-2"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
@@ -147,6 +172,7 @@
   }
   function reset(msg=''){
     attempt++;token=null;rules=null;report=null;
+    DecemberPersonalChase.clear();
     DecemberStoreBoard.clear();
     for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
@@ -174,14 +200,18 @@
     }
     return t;
   }
+  function scopedPeople(){
+    return report.people.filter(person=>!$('sdStoreFilter').value||person.store===$('sdStoreFilter').value);
+  }
   function currentRows(){
     if(selectedRole==='supervisor')return [report.region];
     if(selectedRole==='manager')return report.stores;
-    return report.people.filter(person=>!$('sdStoreFilter').value||person.store===$('sdStoreFilter').value);
+    return DecemberPersonalChase.roster(scopedPeople(),$('personalFocus').value);
   }
   function showProgress(){
     const personal=selectedRole==='sales',regional=selectedRole==='supervisor';
     const record=currentRows()[Number($('sdSubject').value)||0];
+    if(personal)DecemberPersonalChase.renderPlan(report,record,rules.sales);
     if(!record){
       $('sdProgress').replaceChildren();
       $('sdMetricNote').textContent='此店本期未列同仁資料。';
@@ -204,23 +234,42 @@
   function showAwards(){
     const regional=selectedRole==='supervisor',personal=selectedRole==='sales',records=currentRows();
     const names=records.map(r=>regional?'北一二C':r.name);
-    const labels=[...(personal?['同仁','店點','職務']:[regional?'區域':'店點']),'實際總獎金','推估原始總獎金','排名','領獎與否'];
-    const rows=records.map((r,i)=>[names[i],...(personal?[r.store,r.job]:[]),money(r.actualBonus),money(r.projectedBonus),fmt(r.rank),r.award==='Y'?'Y｜可領獎':r.award==='N'?'N｜未達領獎':'—']);
-    $('sdAwards').replaceChildren(makeTable(labels,rows));
-    const yes=records.filter(r=>r.award==='Y').length,no=records.filter(r=>r.award==='N').length;
-    const unit=personal?'人':regional?'區':'店';
-    $('sdAwardCount').textContent=regional?'北一二C｜依區域列的獎金、排名及領獎狀態':'共 '+records.length+' '+unit+'｜可領獎 '+yes+' '+unit+'，未達領獎 '+no+' '+unit;
+    if(personal){
+      DecemberPersonalChase.renderList(scopedPeople(),records,report,selectPerson);
+    }else{
+      const labels=[regional?'區域':'店點','實際總獎金','推估原始總獎金','排名','領獎與否'];
+      const rows=records.map((r,i)=>[names[i],money(r.actualBonus),money(r.projectedBonus),fmt(r.rank),r.award==='Y'?'Y｜可領獎':r.award==='N'?'N｜未達領獎':'—']);
+      $('sdAwards').replaceChildren(makeTable(labels,rows));
+      const yes=records.filter(r=>r.award==='Y').length,no=records.filter(r=>r.award==='N').length;
+      $('sdAwardCount').textContent=regional?'北一二C｜依區域列的獎金、排名及領獎狀態':'共 '+records.length+' 店｜可領獎 '+yes+' 店，未達領獎 '+no+' 店';
+    }
+    $('personalTools').hidden=!personal;
+    $('personalPlan').hidden=!personal;
+    $('sdAwardsHeading').textContent=personal?'個人台獎追分':'領獎進度';
     $('sdFilterWrap').hidden=!personal;
     $('sdSubjectWrap').hidden=regional;
     $('sdSubjectLabel').textContent=personal?'同仁':'店點';
     fillSelect($('sdSubject'),records.map((r,i)=>[String(i),personal?r.store+'｜'+r.name:names[i]]));
     showProgress();
   }
+  function selectPerson(person){
+    if(!currentRows().includes(person)){
+      $('personalFocus').value='all';
+      showAwards();
+    }
+    const position=currentRows().indexOf(person);
+    if(position<0)return;
+    $('sdSubject').value=String(position);
+    showProgress();
+    $('personalPlan').scrollIntoView({block:'start'});
+  }
+  $('personalFocus').onchange=showAwards;
   $('sdSubject').onchange=showProgress;
   $('sdMetric').onchange=showProgress;
   $('sdStoreFilter').onchange=showAwards;
   function render(role){
     if(!rules||!names.includes(role))return;
+    if(selectedRole==='sales' && role!=='sales')DecemberPersonalChase.clear();
     selectedRole=role;
     $('sdStoreTools').hidden=role!=='manager';
     $('sdStandardAwards').hidden=role==='manager';
@@ -253,6 +302,7 @@
     const latest=data.report;
     if(latest?.period!=='2026-12'||!latest.models?.length||!latest.stores?.length||!latest.people?.length||!latest.region)throw Error('12 月日報尚無完整資料。');
     rules=data.roles;report=latest;
+    $('personalFocus').value='all';
     DecemberStoreBoard.bind(report,rules.manager);
     $('sdReportDate').textContent='日報期間 '+report.from.replaceAll('-','/')+' ～ '+report.asOf.replaceAll('-','/')+'｜店點 01-08-03、個人 01-08-04';
     fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
