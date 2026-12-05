@@ -13,6 +13,35 @@
 #sdProgress thead th{position:sticky;top:0;background:#e8f0f2;z-index:1}
 #sdWorkspace #sdAwardCount{margin:.25rem 0 .75rem;color:#173f45;font-weight:700}
 #sdWorkspace details>summary{cursor:pointer;font-weight:700}
+#sdStoreTools .sd-image-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+#sdStoreTools .sd-image-actions a{font-size:15px;color:#086345;font-weight:650}
+#sdStoreTools [role=status]:empty{display:none}
+#sdStoreTools .sd-snapshot{border:1px solid #c5d8d4;border-radius:12px;overflow:hidden}
+#sdStoreTools .sd-snapshot-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 16px;background:#133d40;color:#fff}
+#sdBoardCounts{font-size:1.3rem}
+#sdStoreTools #sdBoardAlert{margin:0;border-left:6px solid #a32337;background:#fff0f2;color:#8e1a2f;padding:8px 12px;font-size:1.1rem;font-weight:800}
+#sdStoreTools #sdBoardGrid{margin:0}
+#sdBoardGrid tr[data-award=N]{background:#fff1f3}
+#sdBoardGrid tr.district{background:#e1eeec;border-top:2px solid #aecac3}
+#sdBoardGrid th[scope=row]{font-size:1.05rem;text-align:left;color:#17343d;background:transparent}
+#sdBoardGrid td,#sdBoardGrid th{padding:5px 12px}
+#sdBoardGrid .sd-award-badge,#sdChaseAward{display:inline-block;border-radius:5px;font-size:1rem;font-weight:800;padding:2px 9px;background:#52656a;color:white}
+#sdBoardGrid [data-award=N] .sd-award-badge,#sdChaseAward[data-award=N]{background:#a32337}
+#sdBoardGrid [data-award=Y] .sd-award-badge,#sdChaseAward[data-award=Y]{background:#086345}
+#sdStoreTools #sdBoardFoot{padding:6px 12px;margin:0;font-size:13px}
+#sdStoreTools #sdNear{padding:9px 13px;margin-top:12px;background:#fff4df;color:#70420a;border-left:4px solid #bf7415;font-weight:700}
+#sdGapGrid th[scope=row]{white-space:normal;min-width:130px;max-width:360px;text-align:left;color:#17343d;background:transparent}
+#sdGapGrid td small{display:block;color:#52656a;font-size:.8em}
+#sdGapGrid .sd-one-away{color:#a32337;background:#fff0f2;padding:2px 5px;border-radius:4px}
+#sdGapGrid .sd-reached{color:#086345}
+#sdGapGrid tr:nth-child(even){background:#f4f8f7}
+@media(max-width:640px){
+  #sdBoardGrid tr>:nth-child(5),#sdBoardGrid tr>:nth-child(6),#sdBoardGrid tr>:nth-child(7){display:none}
+  #sdBoardGrid th,#sdBoardGrid td{padding:5px 3px;font-size:13px}
+  #sdBoardGrid .sd-award-badge{font-size:13px;padding:3px 5px}
+  #sdBoardGrid th[scope=row]{font-size:14px}
+  #sdGapGrid th,#sdGapGrid td{padding:6px}
+}
 </style></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
@@ -39,7 +68,31 @@
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
 <button type="button" id="sdSales" aria-pressed="false">同仁</button>
 </div>
-<section aria-labelledby="sdAwardsHeading">
+<div id="sdStoreTools" hidden>
+<section aria-labelledby="sdBoardTitle">
+<div class="sectionhead"><h2 id="sdBoardTitle">九店台獎領獎提醒</h2><div class="sd-image-actions">
+<button id="sdBoardDownload" type="button" class="primary">下載九店 4K 圖</button>
+<a id="sdBoardImage" target="_blank" rel="noopener" hidden>開啟原圖／手機長按儲存</a></div></div>
+<p id="sdBoardMessage" role="status"></p>
+<div class="sd-snapshot">
+<div class="sd-snapshot-top"><b id="sdBoardDate"></b><strong id="sdBoardCounts"></strong></div>
+<p id="sdBoardAlert"></p>
+<div id="sdBoardGrid" class="tablewrap" tabindex="0" aria-label="九店與區域領獎提醒"></div>
+<p id="sdBoardFoot"></p>
+</div></section>
+<section aria-labelledby="sdChaseTitle">
+<div class="sectionhead"><h2 id="sdChaseTitle">各店距離領獎級距還差幾台？</h2><div class="sd-image-actions">
+<button id="sdStoreDownload" type="button">下載本店追分圖</button>
+<a id="sdStoreImage" target="_blank" rel="noopener" hidden>開啟本店原圖</a></div></div>
+<p id="sdStoreMessage" role="status"></p>
+<div class="sd-filters"><label>選擇門市 <select id="sdGapStore"></select></label>
+<label>優先追哪一級 <select id="sdGapFocus"><option value="next">最接近的下一級</option><option value="50">50%</option><option value="80">80%</option><option value="100">100%</option></select></label>
+<strong id="sdChaseAward"></strong></div>
+<p id="sdNear" aria-live="polite"></p>
+<div id="sdGapGrid" class="tablewrap" tabindex="0" aria-label="店長各機款距離 50%、80%、100% 級距的台數"></div>
+<p class="legal">以重點 SD 各組累計上線數對月目標計算，門檻進位至整台。金額為店長該級距每組獎金。「—」代表缺少實績或有效目標。</p>
+</section></div>
+<section id="sdStandardAwards" aria-labelledby="sdAwardsHeading">
 <h2 id="sdAwardsHeading">領獎進度</h2>
 <p id="sdAwardCount" aria-live="polite"></p>
 <label id="sdFilterWrap" hidden>篩選店點 <select id="sdStoreFilter"></select></label>
@@ -58,7 +111,7 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261205-1"></script><script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
@@ -94,6 +147,7 @@
   }
   function reset(msg=''){
     attempt++;token=null;rules=null;report=null;
+    DecemberStoreBoard.clear();
     for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
     $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
@@ -168,6 +222,8 @@
   function render(role){
     if(!rules||!names.includes(role))return;
     selectedRole=role;
+    $('sdStoreTools').hidden=role!=='manager';
+    $('sdStandardAwards').hidden=role==='manager';
     showAwards();
     for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(name===role));
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
@@ -197,6 +253,7 @@
     const latest=data.report;
     if(latest?.period!=='2026-12'||!latest.models?.length||!latest.stores?.length||!latest.people?.length||!latest.region)throw Error('12 月日報尚無完整資料。');
     rules=data.roles;report=latest;
+    DecemberStoreBoard.bind(report,rules.manager);
     $('sdReportDate').textContent='日報期間 '+report.from.replaceAll('-','/')+' ～ '+report.asOf.replaceAll('-','/')+'｜店點 01-08-03、個人 01-08-04';
     fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
     try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
