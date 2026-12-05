@@ -235,5 +235,5 @@ const DecemberStoreBoard = (() => {
     for(const kind of ['board','store'])forgetImage(kind);
     for(const id of ['sdBoardGrid','sdBoardDate','sdBoardCounts','sdBoardAlert','sdBoardFoot','sdGapStore','sdChaseAward','sdNear','sdGapGrid','sdBoardMessage','sdStoreMessage'])$(id).replaceChildren();
   }
-  return {bind,clear};
+  return {bind,clear,drawing,modelKey:name=>modelKeys.get(name)};
 })();
