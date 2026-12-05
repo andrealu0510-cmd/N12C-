@@ -4,6 +4,15 @@
 #sdWorkspace .sd-role-group button[aria-pressed="true"]{background:#184f69;color:#fff;border-color:#184f69}
 #sdWorkspace .sd-role-group button:focus-visible{outline:2px solid #184f69;outline-offset:2px}
 #sdWorkspace #sdTable th[scope="row"]{text-align:left}
+#sdWorkspace section{margin:1.4rem 0}
+#sdWorkspace .sd-filters{display:flex;gap:1rem;flex-wrap:wrap;align-items:center}
+#sdWorkspace .tablewrap{margin:.65rem 0}
+#sdWorkspace #sdAwards table,#sdWorkspace #sdProgress table{min-width:560px}
+#sdWorkspace #sdAwards th[scope="row"],#sdWorkspace #sdProgress th[scope="row"]{text-align:left}
+#sdProgress{max-height:65vh}
+#sdProgress thead th{position:sticky;top:0;background:#e8f0f2;z-index:1}
+#sdWorkspace #sdAwardCount{margin:.25rem 0 .75rem;color:#173f45;font-weight:700}
+#sdWorkspace details>summary{cursor:pointer;font-weight:700}
 </style></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
@@ -23,14 +32,29 @@
 <details class="panel"><summary>暫估目標與11月分組規則</summary><div id="assumptions"></div><p>11/02是本看板啟用日；上傳採11月月累計，包含11/01有效上線。每組目標先借10月，不把10月實績搬進11月。</p><button id="backupButton" hidden>備份本月資料</button></details>
 <p class="legal">僅供內部管理｜資料保存於共用服務。每日仍由管理員上傳來源Excel；網站不會自行連線公司系統取檔。畫面約30秒檢查更新。</p>
 </div><section id="sdWorkspace" class="panel" hidden aria-labelledby="sdTitle">
-<div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列</h1>
-<p>12 月正式目標尚未更新。本頁只列辦法中的獎勵級距與金額，不顯示實績達成率或推估台獎。</p></div></div>
+<div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列｜目標與領獎進度</h1>
+<p id="sdReportDate"></p></div></div>
 <div class="sd-role-group" id="sdRoleGroup" role="group" aria-label="選擇獎勵對象">
 <button type="button" id="sdManager" aria-pressed="true">店長</button>
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
 <button type="button" id="sdSales" aria-pressed="false">同仁</button>
-</div><p id="sdScope" aria-live="polite"></p><div id="sdTable" class="tablewrap" tabindex="0" aria-label="重點 SD 獎勵金額，可橫向捲動"></div>
-<p id="sdNotes" class="legal"></p>
+</div>
+<section aria-labelledby="sdAwardsHeading">
+<h2 id="sdAwardsHeading">領獎進度</h2>
+<p id="sdAwardCount" aria-live="polite"></p>
+<label id="sdFilterWrap" hidden>篩選店點 <select id="sdStoreFilter"></select></label>
+<div id="sdAwards" class="tablewrap" tabindex="0" aria-label="報表獎金與排名"></div>
+<p class="legal">總獎金涵蓋原表全部競賽項目。推估原始總獎金未含排名權重。領獎 Y／N 依日報，同名次尚待依總 KPI 達成率排序，最終以營管 D+30 結算為準。</p>
+</section>
+<section aria-labelledby="sdProgressHeading">
+<h2 id="sdProgressHeading">機款目標與進度</h2>
+<div class="sd-filters"><label id="sdSubjectWrap"><span id="sdSubjectLabel">店點</span> <select id="sdSubject"></select></label>
+<label>項目 <select id="sdMetric"><option value="line">上線數</option><option value="device">空機數</option></select></label></div>
+<p id="sdMetricNote"></p>
+<div id="sdProgress" class="tablewrap" tabindex="0" aria-label="逐機款實績與達成率"></div>
+</section>
+<details><summary>查看重點 SD 系列獎勵級距</summary><p id="sdScope" aria-live="polite"></p><div id="sdTable" class="tablewrap" tabindex="0" aria-label="重點 SD 獎勵金額，可橫向捲動"></div>
+<p id="sdNotes" class="legal"></p></details>
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
@@ -40,26 +64,27 @@
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
   const dec='?period=2026-12&admin=1', nov='?period=2026-11&admin=1';
   const entry=$('sdPeriodLink');
-  if(admin||december){entry.hidden=false;entry.href=december?nov:dec;entry.textContent=december?'11 月達成':'12 月重點 SD 系列';}
+  if(admin||december){entry.hidden=false;entry.href=december?nov:dec;entry.textContent=december?'11 月達成':'12 月目標與領獎進度';}
   if(!december){
     const script=document.createElement('script');script.src='november-ui.js?v=1102-2';document.body.append(script);return;
   }
   document.title='北一二C｜12 月重點 SD 系列';
-  $('login').querySelector('small').textContent='2026 年 12 月 · 台獎金額';
-  $('loginTitle').textContent='12 月重點 SD 系列';
-  $('login').querySelector('p').textContent=admin?'沿用原管理員帳號登入；店長、督導、同仁是獎勵表分類。':'此獎勵表僅供管理員查閱。';
+  $('login').querySelector('small').textContent='2026 年 12 月 · 台獎進度';
+  $('loginTitle').textContent='12 月重點 SD 台獎';
+  $('login').querySelector('p').textContent=admin?'沿用原管理員帳號登入；登入後可依店長、督導及同仁查看目標、進度與領獎狀態。':'此獎勵表僅供管理員查閱。';
   $('modeLink').href=admin?nov:dec;
   $('modeLink').textContent=admin?'返回 11 月達成 →':'管理員登入 →';
   if(!admin){$('loginForm').hidden=true;return;}
   $('employeeWrap').hidden=false;
   $('loginSubmit').textContent='登入查看 12 月獎勵';
-  $('personalLink').href='personal.html?admin=1';
+  $('personalLink').textContent='12 月個人台獎';
+  $('personalLink').href=dec+'&view=people';
   $('octoberLink').href='./?admin=1&period=2026-10';
   const base='https://zgpuuliqtrpdjerniyio.supabase.co/functions/v1/';
   const key='n12c-bonus-session', names=['manager','supervisor','sales'];
   const cash=new Intl.NumberFormat('zh-TW');
   const roleButtons={manager:$('sdManager'),supervisor:$('sdSupervisor'),sales:$('sdSales')};
-  let token=null, rules=null, attempt=0, selectedRole='manager';
+  let token=null, rules=null, report=null, attempt=0, selectedRole=p.get('view')==='people'?'sales':'manager';
   async function get(path,body){
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
     const r=await fetch(base+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers,body:body===undefined?undefined:JSON.stringify(body)});
@@ -68,15 +93,82 @@
     return data;
   }
   function reset(msg=''){
-    attempt++;token=null;rules=null;
+    attempt++;token=null;rules=null;report=null;
+    for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
     $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
     $('password').value='';$('sdTable').replaceChildren();$('sdScope').textContent='';$('sdNotes').textContent='';$('loginError').textContent=msg;
   }
   function el(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n;}
+  const percent=new Intl.NumberFormat('zh-TW',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+  const fmt=v=>typeof v==='number'?cash.format(v):'—';
+  const money=v=>typeof v==='number'?'$'+fmt(v):'—';
+  const rate=v=>typeof v==='number'?percent.format(v):'—';
+  function fillSelect(select,options){
+    select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+  }
+  function makeTable(labels,rows){
+    const t=el('table'),head=t.createTHead().insertRow(),body=t.createTBody();
+    for(const label of labels){const th=el('th',label);th.scope='col';head.append(th);}
+    for(const values of rows){
+      const tr=body.insertRow();
+      values.forEach((value,i)=>{
+        const cell=el(i===0?'th':'td',value);
+        if(i===0)cell.scope='row';
+        tr.append(cell);
+      });
+    }
+    return t;
+  }
+  function currentRows(){
+    if(selectedRole==='supervisor')return [report.region];
+    if(selectedRole==='manager')return report.stores;
+    return report.people.filter(person=>!$('sdStoreFilter').value||person.store===$('sdStoreFilter').value);
+  }
+  function showProgress(){
+    const personal=selectedRole==='sales',regional=selectedRole==='supervisor';
+    const record=currentRows()[Number($('sdSubject').value)||0];
+    if(!record){
+      $('sdProgress').replaceChildren();
+      $('sdMetricNote').textContent='此店本期未列同仁資料。';
+      return;
+    }
+    const metric=$('sdMetric').value;
+    const unit=metric==='line'?'上線':'空機';
+    const scope=regional?'全區':'門市';
+    const labels=personal?['競賽機款','個人'+unit+'數','個人目標','個人達成率','店目標','店推估達成率']:
+      ['競賽機款',unit+'實際數',scope+'目標','月目標達成率','日報推估達成率'];
+    const rows=report.models.map((name,i)=>{
+      const [actual,target,projected]=record[metric][i];
+      if(personal)return [name,fmt(actual),'—','—',fmt(target),rate(projected)];
+      return [name,fmt(actual),fmt(target),rate(typeof actual==='number'&&target>0?actual/target:null),rate(projected)];
+    });
+    $('sdProgress').replaceChildren(makeTable(labels,rows));
+    $('sdMetricNote').textContent=personal?'個人日報列出個人實績，目標與推估達成率採店點口徑。原表未提供個人獨立目標，個人目標與達成率以「—」顯示。':
+      '月目標達成率＝累計實際數 ÷ 月目標。推估達成率取自日報。「—」代表原表未提供或無法計算。';
+  }
+  function showAwards(){
+    const regional=selectedRole==='supervisor',personal=selectedRole==='sales',records=currentRows();
+    const names=records.map(r=>regional?'北一二C':r.name);
+    const labels=[...(personal?['同仁','店點','職務']:[regional?'區域':'店點']),'實際總獎金','推估原始總獎金','排名','領獎與否'];
+    const rows=records.map((r,i)=>[names[i],...(personal?[r.store,r.job]:[]),money(r.actualBonus),money(r.projectedBonus),fmt(r.rank),r.award==='Y'?'Y｜可領獎':r.award==='N'?'N｜未達領獎':'—']);
+    $('sdAwards').replaceChildren(makeTable(labels,rows));
+    const yes=records.filter(r=>r.award==='Y').length,no=records.filter(r=>r.award==='N').length;
+    const unit=personal?'人':regional?'區':'店';
+    $('sdAwardCount').textContent=regional?'北一二C｜依區域列的獎金、排名及領獎狀態':'共 '+records.length+' '+unit+'｜可領獎 '+yes+' '+unit+'，未達領獎 '+no+' '+unit;
+    $('sdFilterWrap').hidden=!personal;
+    $('sdSubjectWrap').hidden=regional;
+    $('sdSubjectLabel').textContent=personal?'同仁':'店點';
+    fillSelect($('sdSubject'),records.map((r,i)=>[String(i),personal?r.store+'｜'+r.name:names[i]]));
+    showProgress();
+  }
+  $('sdSubject').onchange=showProgress;
+  $('sdMetric').onchange=showProgress;
+  $('sdStoreFilter').onchange=showAwards;
   function render(role){
     if(!rules||!names.includes(role))return;
     selectedRole=role;
+    showAwards();
     for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(name===role));
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
     const unit=role==='sales'?'（元／門）':'（元／組）';
@@ -102,7 +194,11 @@
     const data=await get('n12c-bonus-december-sd/data');
     if(current!==attempt)return;
     if(data.period!=='2026-12'||!names.every(k=>data.roles?.[k]?.rows?.length===19))throw Error('12 月金額資料格式不符，未顯示。');
-    rules=data.roles;
+    const latest=data.report;
+    if(latest?.period!=='2026-12'||!latest.models?.length||!latest.stores?.length||!latest.people?.length||!latest.region)throw Error('12 月日報尚無完整資料。');
+    rules=data.roles;report=latest;
+    $('sdReportDate').textContent='日報期間 '+report.from.replaceAll('-','/')+' ～ '+report.asOf.replaceAll('-','/')+'｜店點 01-08-03、個人 01-08-04';
+    fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
     try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
     render(selectedRole);
     $('login').hidden=true;$('sdWorkspace').hidden=false;$('logout').hidden=false;
