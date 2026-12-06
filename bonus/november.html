@@ -60,6 +60,10 @@
 .personal-models li{background:white;border:1px solid #ceddd7;border-radius:6px;padding:8px 12px}
 .personal-models li>*{display:block}.personal-models b{color:#086345}.personal-models small{color:#486064}
 @media(max-width:780px){#personalCards,.personal-models{grid-template-columns:1fr}.personal-card{padding:8px 12px}.personal-pick{margin:4px 0}.personal-pick small{flex-basis:auto}}
+.dec-import{border:1px solid #b5d2c9;border-left:5px solid #24654f;border-radius:8px;padding:14px 16px;background:#f5faf8}
+.dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
+#decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
 </style></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
@@ -81,6 +85,16 @@
 </div><section id="sdWorkspace" class="panel" hidden aria-labelledby="sdTitle">
 <div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列｜目標與領獎進度</h1>
 <p id="sdReportDate"></p></div></div>
+<section class="dec-import" aria-labelledby="decImportTitle">
+<h2 id="decImportTitle">上傳 12 月日報</h2>
+<p>選擇 01-08-03 店點或 01-08-04 個人 Excel，可一次選兩份。單獨發布時只更新該份日報。</p>
+<div class="dec-import-actions">
+<label class="dec-file-label">選擇日報檔案<input id="decReportFiles" type="file" accept=".xlsx,.xlsm" multiple></label>
+<button type="button" id="decPublish" class="primary" disabled>確認發布至 12 月</button>
+<button type="button" id="decReload">重讀已發布資料</button></div>
+<ul id="decPreview" aria-label="待發布日報" hidden></ul>
+<p id="decUploadStatus" role="status" aria-live="polite"></p>
+</section>
 <div class="sd-role-group" id="sdRoleGroup" role="group" aria-label="選擇獎勵對象">
 <button type="button" id="sdManager" aria-pressed="true">店長</button>
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
@@ -136,13 +150,13 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="december-store-board.js?v=20261205-2"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="parser.js?v=1102-2"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261205-2"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=1206-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
   const dec='?period=2026-12&admin=1', nov='?period=2026-11&admin=1';
   const entry=$('sdPeriodLink');
-  if(admin||december){entry.hidden=false;entry.href=december?nov:dec;entry.textContent=december?'11 月達成':'12 月目標與領獎進度';}
+  if(admin||december){entry.hidden=false;entry.href=december?nov:dec;entry.textContent=december?'11 月達成':'12 月日報上傳與領獎進度';}
   if(!december){
     const script=document.createElement('script');script.src='november-ui.js?v=1102-2';document.body.append(script);return;
   }
@@ -167,11 +181,11 @@
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
     const r=await fetch(base+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers,body:body===undefined?undefined:JSON.stringify(body)});
     const data=await r.json().catch(()=>({}));
-    if(!r.ok)throw Error(data.error||'暫時無法讀取，請再試一次。');
+    if(!r.ok){const error=Error(data.error||'暫時無法讀取，請再試一次。');error.status=r.status;throw error;}
     return data;
   }
   function reset(msg=''){
-    attempt++;token=null;rules=null;report=null;
+    attempt++;token=null;rules=null;report=null;revision=null;cancelImport();
     DecemberPersonalChase.clear();
     DecemberStoreBoard.clear();
     for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount'])$(id).replaceChildren();
@@ -211,7 +225,11 @@
   function showProgress(){
     const personal=selectedRole==='sales',regional=selectedRole==='supervisor';
     const record=currentRows()[Number($('sdSubject').value)||0];
-    if(personal)DecemberPersonalChase.renderPlan(report,record,rules.sales);
+    if(personal){
+      if(record && (report.personalAsOf||report.asOf)!==report.asOf){
+        $('personalPlan').textContent='店點與個人日報截至日不同。兩份更新至同一天後，即可查看主攻機款。';
+      }else DecemberPersonalChase.renderPlan(report,record,rules.sales);
+    }
     if(!record){
       $('sdProgress').replaceChildren();
       $('sdMetricNote').textContent='此店本期未列同仁資料。';
@@ -235,7 +253,7 @@
     const regional=selectedRole==='supervisor',personal=selectedRole==='sales',records=currentRows();
     const names=records.map(r=>regional?'北一二C':r.name);
     if(personal){
-      DecemberPersonalChase.renderList(scopedPeople(),records,report,selectPerson);
+      DecemberPersonalChase.renderList(scopedPeople(),records,{...report,asOf:report.personalAsOf||report.asOf},selectPerson);
     }else{
       const labels=[regional?'區域':'店點','實際總獎金','推估原始總獎金','排名','領獎與否'];
       const rows=records.map((r,i)=>[names[i],money(r.actualBonus),money(r.projectedBonus),fmt(r.rank),r.award==='Y'?'Y｜可領獎':r.award==='N'?'N｜未達領獎':'—']);
@@ -293,21 +311,89 @@
     $('sdTable').replaceChildren(table);
     $('sdNotes').textContent='依 12 月 DS 手機銷售獎勵辦法第 '+d.source+' 頁。D+30 結算，依各角色原辦法取競賽總獎金前 80%；同額時依 KPI 總達成率排名。'+d.note;
   }
+  let revision=null, pending=new Map(), selection=0, busy=false;
+  const filesInput=$('decReportFiles'), publish=$('decPublish'), reload=$('decReload');
+  function message(text,error=false){
+    const status=$('decUploadStatus');status.textContent=text;status.classList.toggle('error',error);
+  }
+  function updateControls(){
+    filesInput.disabled=busy;publish.disabled=busy||!pending.size||!Number.isSafeInteger(revision);
+    reload.disabled=busy||!report;
+    const preview=$('decPreview');
+    preview.replaceChildren(...Array.from(pending.values(),({part,filename})=>{
+      const label=part.kind==='store'?'01-08-03 店點｜北一二C＋'+part.stores.length+' 店':'01-08-04 個人｜'+part.people.length+' 人';
+      return el('li',label+'｜截至 '+part.asOf+'｜'+filename);
+    }));
+    preview.hidden=!pending.size;
+  }
+  function cancelImport(){
+    selection++;pending.clear();busy=false;filesInput.value='';updateControls();message('');
+  }
+  filesInput.onchange=async()=>{
+    const files=Array.from(filesInput.files||[]);
+    if(!files.length||!report||busy)return;
+    const turn=++selection;
+    busy=true;updateControls();message('正在讀取日報…');
+    try{
+      if(files.length>2)throw Error('每次可選一份店點檔和一份個人檔。');
+      const parts=new Map();
+      for(const file of files){
+        if(!/\.xls[xm]$/i.test(file.name))throw Error('請使用 Excel .xlsx 或 .xlsm 日報。');
+        if(file.size>16*1024*1024)throw Error('單份檔案超過 16 MB，請使用北一二C日報。');
+        const sheets=await window.readBonusXlsx(await file.arrayBuffer());
+        const part=DecemberImport.parse(sheets,report.models,report.stores.map(s=>s.name));
+        const current=part.kind==='store'?report.asOf:(report.personalAsOf||report.asOf);
+        if(part.asOf<current)throw Error(file.name+' 早於已發布的 '+current+'。');
+        if(parts.has(part.kind))throw Error('這次選到兩份同類日報，請各選一份。');
+        parts.set(part.kind,{part,filename:file.name});
+      }
+      if(turn!==selection)return;
+      for(const [kind,value] of parts)pending.set(kind,value);
+      message('已辨識日報。請核對下方筆數與日期，再按「確認發布至 12 月」。');
+    }catch(e){if(turn===selection){pending.clear();message(e.message,true);}}
+    finally{if(turn===selection){filesInput.value='';busy=false;updateControls();}}
+  };
+  function applyReport(latest,version){
+    if(latest?.period!=='2026-12'||!latest.models?.length||!latest.stores?.length||!latest.people?.length||!latest.region)throw Error('12 月日報尚無完整資料。');
+    const personDate=latest.personalAsOf||latest.asOf;
+    const oldScope=$('sdStoreFilter').value;
+    report=latest;revision=version;
+    DecemberStoreBoard.bind(report,rules.manager);
+    $('sdReportDate').textContent='已發布｜店點 01-08-03 截至 '+report.asOf+'　／　個人 01-08-04 截至 '+personDate;
+    fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
+    if(report.stores.some(s=>s.name===oldScope))$('sdStoreFilter').value=oldScope;
+    render(selectedRole);updateControls();
+  }
+  publish.onclick=async()=>{
+    if(busy||!pending.size||!report)return;
+    const turn=++selection;busy=true;updateControls();message('正在發布…');
+    try{
+      const saved=await get('n12c-bonus-december-sd/publish',{revision,parts:Array.from(pending.values(),x=>x.part)});
+      if(turn!==selection)return;
+      applyReport(saved.report,saved.revision);pending.clear();message('發布完成。上方日期及看板已更新。');
+    }catch(e){if(turn===selection){if(e.status===409)revision=null;message(e.message,true);}}
+    finally{if(turn===selection){busy=false;updateControls();}}
+  };
+  reload.onclick=async()=>{
+    if(busy||!report)return;
+    const turn=++selection;busy=true;updateControls();message('正在重讀已發布資料…');
+    try{
+      const data=await get('n12c-bonus-december-sd/data');
+      if(turn!==selection)return;
+      applyReport(data.report,data.revision);pending.clear();message('已重讀共用日報。');
+    }catch(e){if(turn===selection)message(e.message,true);}
+    finally{if(turn===selection){busy=false;updateControls();}}
+  };
   async function show(s){
     if(s?.role!=='admin'||!s.token||!(Date.parse(s.expires_at)>Date.now()))throw Error('請以原管理員帳號登入。');
     const current=++attempt;token=s.token;
     const data=await get('n12c-bonus-december-sd/data');
     if(current!==attempt)return;
     if(data.period!=='2026-12'||!names.every(k=>data.roles?.[k]?.rows?.length===19))throw Error('12 月金額資料格式不符，未顯示。');
-    const latest=data.report;
-    if(latest?.period!=='2026-12'||!latest.models?.length||!latest.stores?.length||!latest.people?.length||!latest.region)throw Error('12 月日報尚無完整資料。');
-    rules=data.roles;report=latest;
+    rules=data.roles;
     $('personalFocus').value='all';
-    DecemberStoreBoard.bind(report,rules.manager);
-    $('sdReportDate').textContent='日報期間 '+report.from.replaceAll('-','/')+' ～ '+report.asOf.replaceAll('-','/')+'｜店點 01-08-03、個人 01-08-04';
-    fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
+    applyReport(data.report,data.revision);
     try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
-    render(selectedRole);
     $('login').hidden=true;$('sdWorkspace').hidden=false;$('logout').hidden=false;
   }
   for(const role of names)roleButtons[role].onclick=()=>render(role);
