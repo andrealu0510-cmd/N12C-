@@ -11,6 +11,10 @@
 #sdWorkspace #sdAwards th[scope="row"],#sdWorkspace #sdProgress th[scope="row"]{text-align:left}
 #sdProgress{max-height:65vh}
 #sdProgress thead th{position:sticky;top:0;background:#e8f0f2;z-index:1}
+#sdSupervisorPlan{margin:12px 0;padding:12px 16px;background:#fff7e9;border-left:5px solid #af5c14;border-radius:6px;color:#543410}
+#sdSupervisorPlan h3,#sdSupervisorPlan p{margin:4px 0}
+#sdSupervisorPlan ol{margin:6px 0 10px;padding-left:24px}
+#sdSupervisorPlan li{margin:4px 0}
 #sdWorkspace #sdAwardCount{margin:.25rem 0 .75rem;color:#173f45;font-weight:700}
 #sdWorkspace details>summary{cursor:pointer;font-weight:700}
 #sdStoreTools .sd-image-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
@@ -142,6 +146,7 @@
 <div class="sd-filters"><label id="sdSubjectWrap"><span id="sdSubjectLabel">店點</span> <select id="sdSubject"></select></label>
 <label>項目 <select id="sdMetric"><option value="line">上線數</option><option value="device">空機數</option></select></label></div>
 <div id="personalPlan" hidden aria-live="polite"></div>
+<div id="sdSupervisorPlan" hidden aria-live="polite"></div>
 <p id="sdMetricNote"></p>
 <div id="sdProgress" class="tablewrap" tabindex="0" aria-label="逐機款實績與達成率"></div>
 </section>
@@ -176,7 +181,8 @@
   const key='n12c-bonus-session', names=['manager','supervisor','sales'];
   const cash=new Intl.NumberFormat('zh-TW');
   const roleButtons={manager:$('sdManager'),supervisor:$('sdSupervisor'),sales:$('sdSales')};
-  let token=null, rules=null, report=null, attempt=0, selectedRole=p.get('view')==='people'?'sales':'manager';
+  const firstRole={people:'sales',supervisor:'supervisor'}[p.get('view')];
+  let token=null, rules=null, report=null, attempt=0, selectedRole=names.includes(firstRole)?firstRole:'manager';
   async function get(path,body){
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
     const r=await fetch(base+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers,body:body===undefined?undefined:JSON.stringify(body)});
@@ -188,7 +194,7 @@
     attempt++;token=null;rules=null;report=null;revision=null;cancelImport();
     DecemberPersonalChase.clear();
     DecemberStoreBoard.clear();
-    for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount'])$(id).replaceChildren();
+    for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount','sdSupervisorPlan'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
     $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
     $('password').value='';$('sdTable').replaceChildren();$('sdScope').textContent='';$('sdNotes').textContent='';$('loginError').textContent=msg;
@@ -222,8 +228,52 @@
     if(selectedRole==='manager')return report.stores;
     return DecemberPersonalChase.roster(scopedPeople(),$('personalFocus').value);
   }
+  function supervisorPlan(metric){
+    const schedule=rules.supervisor;
+    const byKey=new Map(schedule.rows.map(item=>[DecemberStoreBoard.modelKey(item.name),item]));
+    const levels=schedule.tiers.map(label=>Number(label.match(/\d+/)[0]));
+    const [year,month,day]=report.asOf.split('-').map(Number);
+    const monthDays=new Date(Date.UTC(year,month,0)).getUTCDate();
+    const paceDay=Math.min(day+1,monthDays);
+    const rows=report.models.map((key,i)=>{
+      const [actual,target,projected]=report.region[metric]?.[i]||[];
+      const award=byKey.get(key);
+      const measured=Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(actual)&&actual>=0;
+      const tiered=metric==='line'&&award&&measured;
+      const next=tiered?levels.find(level=>actual<Math.ceil(target*level/100)):null;
+      const gap=next?Math.ceil(target*next/100)-actual:null;
+      const pace=metric==='line'&&measured?Math.max(0,Math.ceil(target*paceDay/monthDays)-actual):null;
+      return {key,award,actual,target,projected,next,gap,pace,tiered};
+    }).sort((a,b)=>(b.target??-1)-(a.target??-1));
+    return {rows,paceDate:month+'/'+paceDay};
+  }
+  function showSupervisorPlan({rows,paceDate}){
+    const box=$('sdSupervisorPlan');
+    const sd=rows.filter(r=>r.tiered);
+    const projected=sd.filter(r=>Number.isFinite(r.projected));
+    const behind=projected.filter(r=>r.projected<1).slice(0,3);
+    box.replaceChildren(el('h3','優先追｜推估未達 100% 的前三大目標'));
+    if(behind.length){
+      const list=el('ol');
+      for(const r of behind){
+        const li=el('li');
+        li.append(el('strong',r.award.name+'　'),document.createTextNode(
+          r.actual+'／'+r.target+' 台，推估 '+rate(r.projected)+'。'+
+          (r.pace?'補 '+r.pace+' 台可追上 '+paceDate+' 進度。':'已達 '+paceDate+' 應有進度。')));
+        list.append(li);
+      }
+      box.append(list);
+    }else box.append(el('p',projected.length?'有推估值的機款均已達 100% 月底推估。':'日報尚無可判讀的機款推估。'));
+    const nearest=Math.min(...sd.filter(r=>r.next).map(r=>r.gap));
+    const close=sd.filter(r=>r.gap===nearest);
+    if(close.length){
+      box.append(el('p','最接近跨級｜'+close.map(r=>r.award.name+' → '+r.next+'%').join('、')+'，再補 '+nearest+' 台即可跨級'+(close.length>1?'（各組分別計算）。':'。')));
+    }else if(sd.length)box.append(el('p','有完整實績與目標的機款均已達最高級距。'));
+  }
   function showProgress(){
     const personal=selectedRole==='sales',regional=selectedRole==='supervisor';
+    const metric=$('sdMetric').value;
+    $('sdSupervisorPlan').hidden=!regional||metric!=='line';
     const record=currentRows()[Number($('sdSubject').value)||0];
     if(personal){
       if(record && (report.personalAsOf||report.asOf)!==report.asOf){
@@ -235,11 +285,28 @@
       $('sdMetricNote').textContent='此店本期未列同仁資料。';
       return;
     }
-    const metric=$('sdMetric').value;
     const unit=metric==='line'?'上線':'空機';
-    const scope=regional?'全區':'門市';
+    if(regional){
+      const plan=supervisorPlan(metric),line=metric==='line';
+      const labels=['競賽機款',unit+'實際數','全區月目標 ↓','月達成率','日報推估達成率'];
+      if(line){
+        showSupervisorPlan(plan);
+        labels.push('補至 '+plan.paceDate+' 進度','下一領獎級距');
+      }
+      const rows=plan.rows.map(r=>{
+        const values=[r.key,fmt(r.actual),fmt(r.target),rate(Number.isFinite(r.actual)&&r.target>0?r.actual/r.target:null),rate(r.projected)];
+        if(line)values.push(r.pace===null?'—':r.pace?'差 '+r.pace+' 台':'已達進度',
+          r.next?r.next+'%｜差 '+r.gap+' 台':r.tiered?'已達最高級距':'—');
+        return values;
+      });
+      $('sdProgress').replaceChildren(makeTable(labels,rows));
+      $('sdMetricNote').textContent=line?
+        '按全區月目標由高到低排列。應有進度按當月天數均分，進位到整台。下一領獎級距依督導重點 SD 辦法，實際領獎仍依日報排名。':
+        '空機按台計獎。有月目標的機款由高到低排列，「—」表示日報未提供。';
+      return;
+    }
     const labels=personal?['競賽機款','個人'+unit+'數','個人目標','個人達成率','店目標','店推估達成率']:
-      ['競賽機款',unit+'實際數',scope+'目標','月目標達成率','日報推估達成率'];
+      ['競賽機款',unit+'實際數','門市目標','月目標達成率','日報推估達成率'];
     const rows=report.models.map((name,i)=>{
       const [actual,target,projected]=record[metric][i];
       if(personal)return [name,fmt(actual),'—','—',fmt(target),rate(projected)];
@@ -295,14 +362,18 @@
     for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(name===role));
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
     const unit=role==='sales'?'（元／門）':'（元／組）';
-    for(const label of ['類別','競賽機型',...d.tiers.map(t=>t+unit),'空機（元／台）']){
+    const regional=role==='supervisor';
+    for(const label of ['類別','競賽機型',...(regional?['全區上線月目標 ↓']:[]),...d.tiers.map(t=>t+unit),'空機（元／台）']){
       const th=el('th',label);th.scope='col';row.append(th);
     }
     head.append(row);table.append(head);
-    for(const item of d.rows){
+    const targets=regional?new Map(supervisorPlan('line').rows.filter(r=>r.award).map(r=>[r.award.name,r.target])):null;
+    const items=regional?[...d.rows].sort((a,b)=>(targets.get(b.name)??-1)-(targets.get(a.name)??-1)):d.rows;
+    for(const item of items){
       const tr=el('tr');
       tr.append(el('td',item.category));
       const name=el('th',item.name);name.scope='row';tr.append(name);
+      if(regional)tr.append(el('td',fmt(targets.get(item.name))));
       for(const amount of item.amounts)tr.append(el('td','NT\u0024'+cash.format(amount)));
       body.append(tr);
     }
