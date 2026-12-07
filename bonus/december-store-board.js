@@ -74,31 +74,33 @@ const DecemberStoreBoard = (() => {
     $('sdBoardFoot').textContent=boardFoot;
   }
   function currentStore() { return report.stores.find(s=>s.name===$('sdGapStore').value); }
+  function byMonthlyTarget(a,b) {
+    const count=n=>validCount(n)?n:-1;
+    return count(b.target)-count(a.target);
+  }
   function chaseRows(store,focus) {
     return models.map(m=>{
       const [actual,target]=store.line[m.index]||[];
       const gaps=levels.map(level=>gap(actual,target,level));
       const outstanding=gaps.filter(n=>n>0);
       const distance=focus==='next' ? (outstanding.length?Math.min(...outstanding):null) : gaps[levels.indexOf(Number(focus))];
-      const nextLevel=distance>0 ? levels[gaps.lastIndexOf(distance)] : null;
+      const nextLevel=focus==='next' ? levels[gaps.lastIndexOf(distance)] : Number(focus);
       return {...m,actual,target,gaps,distance,nextLevel};
-    }).sort((a,b)=>{
-      const priority=r=>r.distance>0 ? r.distance : r.gaps[0]===null ? Infinity : Number.MAX_SAFE_INTEGER;
-      return priority(a)-priority(b);
-    });
+    }).sort(byMonthlyTarget);
   }
   const gapText=n=>n===null?'—':n===0?'已達':'差 '+n+' 台';
   function renderChase() {
     const store=currentStore();if(!store)return;
     const rows=chaseRows(store,$('sdGapFocus').value);
-    const nearest=rows.filter(r=>r.distance>0 && r.distance===rows[0].distance);
+    const minDistance=Math.min(...rows.map(r=>r.distance).filter(n=>n>0));
+    const nearest=rows.filter(r=>r.distance===minDistance);
     $('sdChaseAward').textContent=store.name+'　'+awardLabel(store.award);
     $('sdChaseAward').setAttribute('data-award',store.award||'');
     $('sdNear').textContent=nearest.length?'最少再 '+nearest[0].distance+' 台　'+nearest.slice(0,3).map(r=>r.name+' → '+r.nextLevel+'%').join('、')+
       (nearest.length>3?'，另有 '+(nearest.length-3)+' 組同差距。':'。'):
       rows.some(r=>r.gaps[0]===null)?'有機款缺少有效目標或實績，請見下表。':'各組均已達所選級距。';
     const table=node('table'),head=table.createTHead().insertRow(),body=table.createTBody();
-    for(const label of ['機款組','實績／目標','月達成率',...levels.map(n=>n+'% 級距')]){
+    for(const label of ['機款組','實績／月目標 ↓','月達成率',...levels.map(n=>n+'% 級距')]){
       const th=node('th',label);th.scope='col';head.append(th);
     }
     for(const r of rows){
@@ -163,7 +165,7 @@ const DecemberStoreBoard = (() => {
     const {canvas,rect,text}=drawing(1400,h);
     rect(0,0,1400,134,'#133d40');
     text(store.name+'｜重點 SD 追分',38,48,42,800,'#fff',960);
-    text(report.asOf.replaceAll('-','/')+'　店長上線級距　｜　'+(focus==='next'?'依下一級差距排序':'依 '+focus+'% 差距排序'),40,100,22,550,'#d9ebe8',930);
+    text(report.asOf.replaceAll('-','/')+'　店長上線級距　｜　機款依本店月目標由高到低',40,100,22,550,'#d9ebe8',930);
     rect(1050,27,311,70,store.award==='N'?c.red:store.award==='Y'?c.green:c.muted);
     text(awardLabel(store.award),1205,63,34,800,'white',295,'center');
     const col=[40,587,755,937,1133,1343], max=[445,146,145,165,165,165];
@@ -223,7 +225,9 @@ const DecemberStoreBoard = (() => {
     models=schedule.rows.map(r=>({name:r.name,key:modelKeys.get(r.name)||r.name,index:data.models.indexOf(modelKeys.get(r.name)),amounts:r.amounts}));
     const ordered=[...data.stores].sort((a,b)=>urgency(a)-urgency(b));
     boardRows=[...ordered,data.region];
-    $('sdGapStore').replaceChildren(...ordered.map(s=>new Option(s.name,s.name)));
+    const storeTargets=data.stores.map(store=>({name:store.name,target:totals(store)[1]})).sort(byMonthlyTarget);
+    $('sdGapStore').replaceChildren(...storeTargets.map(({name,target})=>
+      new Option(name+'（'+(target===null?'目標未提供':number(target)+' 台')+'）',name)));
     $('sdGapFocus').value='next';
     $('sdGapStore').onchange=$('sdGapFocus').onchange=()=>{forgetImage('store');$('sdStoreMessage').textContent='';renderChase();};
     $('sdBoardDownload').onclick=()=>download('board');
