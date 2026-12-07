@@ -15,6 +15,15 @@
 #sdSupervisorPlan h3,#sdSupervisorPlan p{margin:4px 0}
 #sdSupervisorPlan ol{margin:6px 0 10px;padding-left:24px}
 #sdSupervisorPlan li{margin:4px 0}
+#sdHighAwards{border-top:4px solid #1b6352;background:#eff7f3;padding:12px 16px;border-radius:8px}
+#sdHighAwards h2,#sdHighAwards p{margin:4px 0 8px}
+#sdHighAwards h3{font-size:1rem;margin:0 0 4px;color:#173f36}
+.sd-high-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sd-high-card{background:#fff;border:1px solid #c3d9ce;border-radius:6px;padding:10px 12px}
+.sd-high-card strong{display:block;color:#086345;font-size:1.3rem}
+#sdHighAwards details{margin-top:10px}
+#sdHighAwards th[scope=row]{text-align:left;white-space:normal}
+@media(max-width:720px){.sd-high-cards{grid-template-columns:1fr}}
 #sdWorkspace #sdAwardCount{margin:.25rem 0 .75rem;color:#173f45;font-weight:700}
 #sdWorkspace details>summary{cursor:pointer;font-weight:700}
 #sdStoreTools .sd-image-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
@@ -104,6 +113,11 @@
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
 <button type="button" id="sdSales" aria-pressed="false">同仁</button>
 </div>
+<section id="sdHighAwards" aria-labelledby="sdHighAwardsTitle" hidden>
+<h2 id="sdHighAwardsTitle">督導高額台獎優先追</h2>
+<p>按跨到下一級的每組上線獎金由高到低排列，同額先追差距小的機款。</p>
+<div id="sdHighAwardList"></div>
+</section>
 <div id="sdStoreTools" hidden>
 <section aria-labelledby="sdBoardTitle">
 <div class="sectionhead"><h2 id="sdBoardTitle">九店台獎領獎提醒</h2><div class="sd-image-actions">
@@ -194,7 +208,7 @@
     attempt++;token=null;rules=null;report=null;revision=null;cancelImport();
     DecemberPersonalChase.clear();
     DecemberStoreBoard.clear();
-    for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount','sdSupervisorPlan'])$(id).replaceChildren();
+    for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount','sdSupervisorPlan','sdHighAwardList'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
     $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
     $('password').value='';$('sdTable').replaceChildren();$('sdScope').textContent='';$('sdNotes').textContent='';$('loginError').textContent=msg;
@@ -240,12 +254,45 @@
       const award=byKey.get(key);
       const measured=Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(actual)&&actual>=0;
       const tiered=metric==='line'&&award&&measured;
-      const next=tiered?levels.find(level=>actual<Math.ceil(target*level/100)):null;
-      const gap=next?Math.ceil(target*next/100)-actual:null;
+      const thresholds=tiered?levels.map(level=>Math.ceil(target*level/100)):[];
+      const firstHigher=thresholds.find(units=>units>actual);
+      // When one more unit clears multiple tiers, use the award actually reached.
+      const nextIndex=thresholds.lastIndexOf(firstHigher);
+      const next=nextIndex>=0?levels[nextIndex]:null;
+      const gap=next?firstHigher-actual:null;
+      const nextAmount=next?award.amounts[nextIndex]:null;
+      const currentIndex=thresholds.findLastIndex(units=>units<=actual);
+      const currentAmount=currentIndex>=0?award.amounts[currentIndex]:0;
       const pace=metric==='line'&&measured?Math.max(0,Math.ceil(target*paceDay/monthDays)-actual):null;
-      return {key,award,actual,target,projected,next,gap,pace,tiered};
+      return {key,award,actual,target,projected,next,gap,pace,tiered,nextAmount,currentAmount};
     }).sort((a,b)=>(b.target??-1)-(a.target??-1));
     return {rows,paceDate:month+'/'+paceDay};
+  }
+  function showHighAwards(rows){
+    const box=$('sdHighAwardList');
+    const ranked=rows.filter(r=>r.next&&Number.isFinite(r.nextAmount))
+      .sort((a,b)=>b.nextAmount-a.nextAmount||a.gap-b.gap);
+    if(!ranked.length){
+      const measured=rows.filter(r=>r.tiered);
+      box.textContent=measured.length&&measured.every(r=>!r.next)?
+        '有完整上線實績與目標的機款均已達最高級距。':'目前缺少可計算下一級獎金的上線或級距資料。';
+      return;
+    }
+    const cards=el('div');cards.className='sd-high-cards';
+    for(const r of ranked.slice(0,3)){
+      const card=el('div');card.className='sd-high-card';
+      card.append(el('h3',r.award.name),el('strong',money(r.nextAmount)+'／組'),
+        el('p','再補 '+r.gap+' 台達 '+r.next+'%'),el('small','已上線 '+r.actual+'／'+r.target+' 台'));
+      if(r.currentAmount>0)card.append(el('small','　跨級多 '+money(r.nextAmount-r.currentAmount)));
+      cards.append(card);
+    }
+    box.replaceChildren(cards);
+    if(ranked.length>3){
+      const details=el('details'),wrapper=el('div');wrapper.className='tablewrap';
+      const rest=ranked.slice(3).map(r=>[r.award.name,money(r.nextAmount),r.actual+'／'+r.target,r.next+'%','差 '+r.gap+' 台']);
+      wrapper.append(makeTable(['機款組','下一級獎金／組','已上線／目標','下一級距','還差台數'],rest));
+      details.append(el('summary','查看其餘 '+rest.length+' 組，依台獎金額排序'),wrapper);box.append(details);
+    }
   }
   function showSupervisorPlan({rows,paceDate}){
     const box=$('sdSupervisorPlan');
@@ -363,11 +410,14 @@
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
     const unit=role==='sales'?'（元／門）':'（元／組）';
     const regional=role==='supervisor';
+    $('sdHighAwards').hidden=!regional;
+    const lineRows=regional?supervisorPlan('line').rows:[];
+    if(regional)showHighAwards(lineRows);
     for(const label of ['類別','競賽機型',...(regional?['全區上線月目標 ↓']:[]),...d.tiers.map(t=>t+unit),'空機（元／台）']){
       const th=el('th',label);th.scope='col';row.append(th);
     }
     head.append(row);table.append(head);
-    const targets=regional?new Map(supervisorPlan('line').rows.filter(r=>r.award).map(r=>[r.award.name,r.target])):null;
+    const targets=regional?new Map(lineRows.filter(r=>r.award).map(r=>[r.award.name,r.target])):null;
     const items=regional?[...d.rows].sort((a,b)=>(targets.get(b.name)??-1)-(targets.get(a.name)??-1)):d.rows;
     for(const item of items){
       const tr=el('tr');
