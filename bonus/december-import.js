@@ -27,7 +27,10 @@ const DecemberImport = (() => {
     const keys=new Map(),groups=[];
     row.forEach((v,i)=>{
       const m=String(cell(v)??'').trim().match(/^(上線數|空機數)_(\d+)_(.+)$/);
-      if(m) groups.push({key:m[1]+'|'+clean(m[3]),col:i});
+      if(!m)return;
+      const name=clean(m[3]);
+      const excluded=m[2]==='00' && name.endsWith('(不計算在報表獎金)');
+      groups.push({key:m[1]+'|'+name,col:i,excluded});
     });
     const summary={};
     labels.forEach((v,i)=>{
@@ -39,6 +42,7 @@ const DecemberImport = (() => {
     });
     if(Object.keys(summary).length!==4)throw Error('報表缺少總獎金、排名或領獎與否欄。');
     for(let n=0;n<groups.length;n++){
+      if(groups[n].excluded)continue;
       const {key,col}=groups[n],end=groups[n+1]?.col??Math.min(...Object.values(summary)),head=labels.slice(col,end).map(clean);
       const positions=['實際數',kind==='personal'?'店目標數':'目標數',kind==='personal'?'店推估達成率':'推估達成率'].map(h=>head.indexOf(h));
       if(positions.includes(-1)||keys.has(key))throw Error('機款欄位重複或缺少實際數、目標、推估達成率。');
