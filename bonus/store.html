@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-frt2cX8bnCNyOJt+AJhgDPYJZ8YuIhvucFrYgVvD7sY='; style-src 'unsafe-inline'; img-src data:; connect-src https://zgpuuliqtrpdjerniyio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XZ0eZofJ4oktoyNZ7NDZr58tIpxmglwr1HgPrr5RZcw='; style-src 'unsafe-inline'; img-src data:; connect-src https://zgpuuliqtrpdjerniyio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>北一二C｜12 月重點 SD 台獎・門市閱讀版</title>
 <style>
 :root{--bg:#f3f6f5;--ink:#102f34;--muted:#51666b;--teal:#00695d;--rule:#dbe5e2;--light:#e3f6ee;--card:#fff;--hint:#915008;color-scheme:light}
@@ -108,6 +108,34 @@ summary{font-size:15px;color:var(--teal);font-weight:700;margin-top:18px;padding
  table{font-size:14px}th,td{padding:12px 10px}thead th{font-size:13px}th:first-child{max-width:8.5rem;min-width:6.2rem}
 }
 @media(max-width:365px){.formBox{padding:23px 18px}.art{padding:18px 18px 24px}.ill{right:-8%}.bar{padding:12px}.bar p,.account{font-size:11px}.stats span{font-size:12px}.stats strong{font-size:18px}}
+.asOf{font-size:14px;color:var(--muted);font-weight:600}
+.equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 13px}
+.pick{min-width:0;display:flex;flex-direction:column;border:1px solid #cddfd9;border-radius:15px;padding:17px;background:linear-gradient(165deg,#f0faf5,#fff 70%);overflow-wrap:anywhere}
+.pickHead,.pickGoal,.pickCounts,.pickPay{display:flex;align-items:center;gap:6px 10px}
+.pickHead{align-items:start;margin-bottom:16px}
+.pickHead h3{font-size:17px;line-height:1.46;text-wrap:pretty}
+.order{border-radius:8px;background:var(--teal);color:#fff;min-width:30px;text-align:center;line-height:27px;font-size:14px;font-weight:750}
+.equipment>.pick:first-child .order{background:#ffcf63;color:#543305}
+.pickGoal{margin-top:auto;justify-content:space-between;flex-wrap:wrap;font-weight:650;font-size:14px}
+.pickGoal strong{font-size:16px}
+.pick progress{appearance:none;-webkit-appearance:none;border:0;width:100%;height:7px;background:#dfece7;border-radius:8px;overflow:hidden;margin:8px 0 6px;accent-color:#00826a}
+.pick progress::-webkit-progress-bar{background:#dfece7}
+.pick progress::-webkit-progress-value{background:#00826a;border-radius:8px}
+.pick progress::-moz-progress-bar{background:#00826a;border-radius:8px}
+.pickCounts,.pickPay{flex-wrap:wrap;font-size:13px;color:var(--muted);gap:3px 7px}
+.pickCounts span:last-child:nth-child(3),.pickPay span:last-child{margin-left:auto}
+.pickPay{border-top:1px solid var(--rule);margin-top:13px;padding-top:10px}
+.pickPay strong{font-size:21px;color:var(--teal);letter-spacing:-.02em}
+.tier{font-size:13px;color:#34544c;line-height:1.5;margin-top:4px}
+.nearTier{color:#99430d;font-weight:700}
+@media(max-width:980px){
+ .equipment{grid-template-columns:1fr;gap:10px}
+ .pick{padding:14px 16px}.pickHead{align-items:center;margin-bottom:10px}.pickPay{margin-top:9px;padding-top:6px}
+ .pickHead h3{font-size:16px}.asOf{font-size:13px}
+}
+@media(max-width:380px){
+ .pick{padding:12px}.pickPay strong{font-size:19px}.pickCounts,.pickPay{font-size:12px}.pickGoal strong{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -158,6 +186,33 @@ summary{font-size:15px;color:var(--teal);font-weight:700;margin-top:18px;padding
 <script>
 (()=>{
 'use strict';
+// Use the home store's monthly line targets. The employee report can be older.
+function recommendEquipment(report,sales,store,person){
+  if(!store)return [];
+  const sameDate=(report.personalAsOf||report.asOf)===report.asOf;
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  const rows=[];
+  for(const model of sales.rows){
+    const index=report.models.indexOf(model.key);
+    if(index<0)continue;
+    const [actual,target]=store.line[index]||[];
+    if(!valid(target)||target===0)continue;
+    const measured=valid(actual);
+    const units=person?.store===store.name&&sameDate?person.line?.[index]?.[0]:null;
+    const tier=n=>n>=2*target?2:2*n>=target?1:0;
+    const now=measured?tier(actual):null;
+    const next=measured?tier(actual+1):null;
+    const threshold=now===0?50:now===1?200:null;
+    const toTier=threshold===null?null:Math.ceil(target*threshold/100)-actual;
+    rows.push({key:model.key,name:model.name,actual:measured?actual:null,target,
+      mine:valid(units)?units:null,remaining:measured?Math.max(0,target-actual):null,
+      nextUnit:measured?model.amounts[next]:null,device:model.amounts[3],
+      threshold,toTier,tierUnit:threshold===null?null:model.amounts[now+1]});
+  }
+  return rows.sort((a,b)=>b.target-a.target||
+    Number(b.remaining>0)-Number(a.remaining>0)||(b.nextUnit??-1)-(a.nextUnit??-1));
+}
+
 function renderDashboard(root, data) {
   const {viewer,roles,report:r}=data;
   const region='北一二C', personal=r.person, home=r.stores.find(s=>s.name===viewer.store);
@@ -290,14 +345,65 @@ function renderDashboard(root, data) {
       box.append(more);
     }
   }
+  function equipment(){
+    const picks=recommendEquipment(r,roles.sales,home,personal);
+    const header=el('div',undefined,'row');
+    header.append(el('h2','本店優先推薦機款'),el('span',home.name+' · '+date(r.asOf),'asOf'));
+    const box=panel(header,note('依本店上線月目標由高到低排列。同目標先追未達標機款，再看下一門台獎金額。'));
+    if(!picks.length){
+      box.append(note('本期沒有可比對的重點 SD 上線月目標。請至「獎金級距」查詢各機款金額。'));
+      return;
+    }
+    const aligned=(r.personalAsOf||r.asOf)===r.asOf;
+    if(personal&&!aligned)box.append(el('p','個人與店點日報日期不同，暫不合併顯示個人台數。','callout'));
+    const gap=x=>x.remaining===null?'實績未提供':x.remaining?'還差 '+num(x.remaining)+' 台':'已達月目標';
+    const units=x=>Number.isFinite(x)?num(x)+' 台':'—';
+    function cards(items,offset){
+      const list=el('div',undefined,'equipment');
+      for(const [i,x] of items.entries()){
+        const card=el('article',undefined,'pick');
+        const tag=el('div',undefined,'pickHead');
+        tag.append(el('span',String(i+1+offset).padStart(2,'0'),'order'),el('h3',x.name));
+        const head=el('div',undefined,'pickGoal');
+        head.append(el('strong','月目標 '+units(x.target)),el('span',gap(x),x.remaining===0?'good':x.remaining?'warn':''));
+        card.append(tag,head);
+        if(x.actual!==null){
+          const bar=el('progress');
+          bar.max=x.target;bar.value=Math.min(x.actual,x.target);
+          bar.setAttribute('aria-label','本店月目標達成率 '+ratio(x.actual,x.target));
+          card.append(bar);
+        }
+        const counts=el('div',undefined,'pickCounts');
+        counts.append(el('span','本店上線 '+units(x.actual)),el('span',ratio(x.actual,x.target)));
+        if(personal&&aligned)counts.append(el('span','我已上線 '+units(x.mine)));
+        card.append(counts);
+        const reward=el('div',undefined,'pickPay');
+        reward.append(el('span','下一門試算'),el('strong',money(x.nextUnit)),el('span','空機 '+money(x.device)+'／台'));
+        card.append(reward);
+        if(x.threshold!==null){
+          card.append(el('p','本店再 '+units(x.toTier)+' 達 '+x.threshold+'%，每門 '+money(x.tierUnit),x.toTier===1?'tier nearTier':'tier'));
+        }else card.append(el('p',x.actual===null?'實績未提供，暫無法試算。':'已達同仁最高獎金級距。','tier'));
+        list.append(card);
+      }
+      return list;
+    }
+    box.append(cards(picks.slice(0,3),0));
+    box.append(note('下一門以本店再上線 1 門後的同仁級距試算。月目標達成率 100% 與個人台獎級距（50%、200%）分開計算，實領依最終結算。'));
+    if(picks.length>3){
+      const more=el('details'),summary=el('summary','查看其餘 '+(picks.length-3)+' 組推薦機款');
+      more.ontoggle=()=>{summary.textContent=more.open?'收合其他推薦機款':'查看其餘 '+(picks.length-3)+' 組推薦機款';};
+      more.append(summary,cards(picks.slice(3),3));box.append(more);
+    }
+  }
   function mine(){
     const head=panel(el('h2',viewer.store+' · '+viewer.name),note('個人日報截至 '+date(r.personalAsOf||r.asOf)));
-    if(!personal){head.append(note('本期尚無對應的個人資料，可先查看門市進度。'));return;}
+    if(!personal){head.append(note('本期尚無對應的個人資料，可先查看本店推薦。'));equipment();return;}
     head.append(stats(personal));
     if(Number.isFinite(personal.projectedBonus)){
       const gap=[5000,9000].map(goal=>money(goal)+(personal.projectedBonus>=goal?' 已達':' 還差 '+money(goal-personal.projectedBonus)));
       head.append(el('div','依推估金額計算　'+gap.join('　／　'),'callout'));
     }
+    equipment();
     progress(personal,true);
   }
   function stores(){
