@@ -1,0 +1,72 @@
+/* Local to the December management page. */
+#sdPlanButton{border-color:#2d7464;color:#0d5948;background:#edf8f3}
+#sdWorkspace #sdPlanButton[aria-pressed=true]{background:#0d5948;border-color:#0d5948;color:#fff}
+#sdTarget{max-width:1050px;min-width:0;font-variant-numeric:tabular-nums}
+#sdTarget h2,#sdTarget h3,#sdTarget p{margin:0}
+#sdTarget h3{font-size:1.1rem}
+#sdTarget .goal-title,#sdTarget .goal-adjust-top,#sdTarget .goal-list-head,#sdTarget .goal-skip,#goalInfo{
+  display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;margin:10px 0}
+#sdTarget .goal-title,#sdTarget .goal-adjust-top,#sdTarget .goal-list-head{justify-content:space-between}
+#goalSource,#goalMessage,#sdTarget .goal-legal,#sdTarget details p{font-size:14px;color:#49626d}
+#sdTarget .goal-filters{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:12px}
+#sdTarget .goal-filters label{display:grid;gap:4px;color:#455e62;font-size:14px;font-weight:650;min-width:0}
+#sdTarget .goal-filters select{font-size:17px;width:100%;min-width:0;color:#19343d}
+#goalInfo{font-size:15px}
+#sdTarget .goal-badge{font-weight:bold;border-radius:5px;color:white;background:#506b70;padding:3px 9px}
+#sdTarget .goal-badge[data-yn=N]{background:#a32337}
+#sdTarget .goal-badge[data-yn=Y]{background:#086345}
+#sdTarget .goal-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#153e42;border-radius:12px;color:#fff}
+#sdTarget .goal-summary>div{padding:14px 18px;display:grid;align-content:start;gap:2px}
+#sdTarget .goal-summary>div+div{border-left:1px solid #ffffff38}
+#sdTarget .goal-summary strong{font-size:clamp(21px,3.3vw,30px);line-height:1.3;letter-spacing:-.02em}
+#sdTarget .goal-summary>div:nth-child(2) strong{color:#ffe2a1}
+#sdTarget .goal-summary span{font-size:15px;font-weight:600}
+#sdTarget .goal-summary small{font-size:14px;color:#d1e8e5}
+#sdTarget #goalOutcome p{margin-top:7px}
+#sdTarget .goal-totals{color:#143d41;font-weight:700}
+#sdTarget .goal-first,#sdTarget .goal-good{background:#e7f5ee;color:#105a47;border-radius:9px;padding:12px 15px}
+#sdTarget .goal-first{display:grid;gap:4px;margin:12px 0;overflow-wrap:anywhere}
+#sdTarget .goal-first strong{font-size:18px}
+#goalWarn:not(:empty){padding:10px 14px;margin:10px 0;background:#fff1e0;color:#853709;border-radius:8px;font-weight:700}
+#sdTarget .goal-list-head{margin:14px 0 1px}
+#sdTarget .goal-list-head span{color:#086345;font-weight:bold}
+#sdTarget .goal-lines{margin:6px 0 12px}
+#sdTarget .goal-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,auto) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #d7e3e5}
+#sdTarget .goal-line>div{overflow-wrap:anywhere}
+#sdTarget .goal-line>div+div{text-align:right;color:#086345;white-space:nowrap}
+#sdTarget .goal-line>div+div strong{font-size:20px}
+#sdTarget .goal-line small{display:block;color:#49626d;font-size:14px}
+#sdTarget .goal-line button,#sdTarget .goal-skip button,#goalClear{font-size:14px;padding:8px 12px}
+#sdTarget details{margin-top:12px}
+#sdTarget details summary{padding:9px 0;color:#184f69;cursor:pointer}
+#sdTarget details p+p{margin-top:8px}
+#sdTarget .goal-input-row{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 90px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #dae4e7;font-size:15px;overflow-wrap:anywhere}
+#sdTarget .goal-input-row>*:not(:first-child){text-align:center;justify-self:center}
+#sdTarget .goal-input-row input[type=number]{width:100%;min-width:0;font-size:16px;padding:7px 3px}
+#sdTarget .goal-input-row input[type=checkbox]{width:22px;height:22px;accent-color:#155447}
+#sdTarget .goal-input-labels{color:#486064;font-size:14px;font-weight:700;background:#f3f6f7}
+#goalOrder{padding-left:25px;font-size:16px;overflow-wrap:anywhere}
+#goalOrder li+li{margin-top:6px}
+#goalText{width:100%;font:inherit}
+@media(max-width:640px){
+  #sdWorkspace #sdRoleGroup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #sdWorkspace #sdRoleGroup button{min-width:0;min-height:44px;padding:7px 4px}
+  #sdPlanButton{grid-column:1/-1}
+  #sdTarget .goal-filters{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:7px}
+  #sdTarget .goal-filters label:first-child{grid-column:1/-1}
+  #sdTarget .goal-filters select{font-size:16px;padding:8px 3px;min-height:44px}
+  #sdTarget .goal-title{gap:6px}
+  #sdTarget #goalCopy{font-size:15px;padding:7px 10px;min-height:44px}
+  #sdTarget #goalInfo{font-size:14px;gap:6px 12px}
+  #sdTarget .goal-summary>div{padding:10px 6px}
+  #sdTarget .goal-summary span,#sdTarget .goal-summary small{font-size:13px}
+  #sdTarget .goal-summary strong{font-size:clamp(17px,5.3vw,23px)}
+  #sdTarget .goal-totals{font-size:15px}
+  #sdTarget .goal-line{grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:10px 0;font-size:16px}
+  #sdTarget .goal-line button{padding:7px;min-height:44px}
+  #sdTarget .goal-line small{font-size:13px}
+  #sdTarget .goal-line>div+div strong{font-size:18px}
+  #sdTarget .goal-input-row{grid-template-columns:minmax(0,1fr) 50px 50px 59px;gap:4px;font-size:14px}
+  #sdTarget .goal-input-row input[type=number]{min-height:44px}
+  #sdTarget .goal-input-row input[type=checkbox]{width:26px;height:26px}
+}
