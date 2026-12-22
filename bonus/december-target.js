@@ -1,9 +1,15 @@
 /* December store award planner. Only the signed-in report supplies amounts and targets. */
 (function(root){
   'use strict';
-  const cuts=[50,80,100,120,200], target=9000;
+  const cuts=[50,80,100,120,200], target=9000, upperTarget=11000;
   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000;
   const money=n=>Number.isFinite(n)&&n>=0;
+  // Use the published projection for both modes. Changing the deadline or
+  // entering a tentative order must not move the goal for the current report.
+  function targetFor(projected){
+    if(!money(projected))return null;
+    return projected>target?upperTarget:target;
+  }
   function tier(x,g,d){
     return cuts.reduce((k,c)=>k+Number(x*3100>=g*d*c),0);
   }
@@ -62,6 +68,8 @@
   }
   function solve(data,day,mode,edits=new Map()){
     if(!Number.isInteger(day)||day<data.last||day>31||!['actual','projected'].includes(mode))throw Error('請確認目標日期。');
+    const target=targetFor(data.store.projectedBonus);
+    if(target===null)throw Error('請確認日報推估原始總獎金。');
     const d=mode==='actual'?31:day;
     let fixed=0,baseline=0,manualLine=0,manualDevice=0;
     const byKey=new Map(),groups=[];
@@ -118,10 +126,10 @@
     first.forEach((s,i)=>{if(!order.has(s.key))order.set(s.key,i);});
     details.sort((a,b)=>(order.get(a.key)??999)-(order.get(b.key)??999));
     const amount=mode==='actual'?actual:projected;
-    return {baseline,fixed,day,mode,actual,projected,manualLine,manualDevice,details,steps:first,
+    return {target,baseline,fixed,day,mode,actual,projected,manualLine,manualDevice,details,steps:first,
       qty:pick.qty,amount,gain:pick.gain,short:Math.max(0,target-amount),need:Math.max(0,target-fixed)};
   }
-  const api={target,tier,choose,prepare,solve};
+  const api={target,upperTarget,targetFor,tier,choose,prepare,solve};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.DecemberTarget=api;
 })(globalThis);

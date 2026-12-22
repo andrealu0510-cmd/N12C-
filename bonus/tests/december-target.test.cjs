@@ -37,6 +37,20 @@ test('an exact 9000 needs no additional activations',()=>{
   assert.deepEqual([result.qty,result.short,result.steps,result.details],[0,0,[],[]]);
 });
 
+test('both modes keep the published goal when a deadline or trial order changes the amount',()=>{
+  const f=fixture({day:20,sold:5,units:1,actual:8555,projected:9110});
+  f.rows[1].amounts=[2500,2500,2500,2500,2500,0];
+  const data=f.read();
+  for(const mode of ['projected','actual']){
+    const p=solve(data,31,mode);
+    assert.deepEqual([p.target,p.baseline,p.amount,p.qty],[11000,8555,11055,1]);
+    const manual=solve(data,29,mode,new Map([['M1',{line:1}]]));
+    assert.deepEqual([manual.target,manual.qty,manual.short],[11000,0,0]);
+    const lower=solve(fixture().read(),31,mode,new Map([['M0',{line:6}]]));
+    assert.deepEqual([lower.target,lower.amount,lower.qty],[9000,9100,0]);
+  }
+});
+
 test('choose the highest award among equal-size plans across groups',()=>{
   const f=fixture();
   f.rows[1].amounts=[420,420,420,420,420,0];

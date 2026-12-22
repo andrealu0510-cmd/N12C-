@@ -19,12 +19,13 @@
   const money=n=>valid(n)?'$'+n.toLocaleString('zh-TW'):'—';
   const order=a=>a==='N'?0:a==='Y'?2:1;
   function build(report,schedule,keyOf,day){
-    const last=Number(report?.asOf?.slice(-2)),target=core.target;
+    const last=Number(report?.asOf?.slice(-2));
     if(!/^2026-12-(0[1-9]|[12]\d|3[01])$/.test(report?.asOf)||!report.stores?.length||
        !Number.isInteger(day)||day<last||day>31)throw Error('請確認 12 月店點日報與目標日。');
     const rows=report.stores.map(s=>{
       const projected=valid(s.projectedBonus)?s.projectedBonus:null;
-      const row={name:s.name,award:['Y','N'].includes(s.award)?s.award:'—',projected,
+      const target=core.targetFor(projected);
+      const row={name:s.name,award:['Y','N'].includes(s.award)?s.award:'—',projected,target,
         gap:projected===null?null:Math.max(0,target-projected),items:[],qty:0,shortfall:0,error:''};
       if(last===31)return {...row,closed:true};
       try{
@@ -39,11 +40,16 @@
       }catch(error){row.error=error.message||'級距或日報資料有缺漏';}
       return row;
     });
-    rows.sort((a,b)=>order(a.award)-order(b.award)||(b.gap??-1)-(a.gap??-1)||
+    rows.sort((a,b)=>order(a.award)-order(b.award)||(a.target??Infinity)-(b.target??Infinity)||
+      (b.gap??-1)-(a.gap??-1)||
       (a.projected??Infinity)-(b.projected??Infinity));
     const used=new Set(rows.flatMap(r=>r.items.map(x=>x.key)));
     const legend=Object.entries(models).filter(([k,v])=>v[1]&&used.has(k)).map(([,v])=>v.join('＝'));
-    return {rows,last,day,target,asOf:report.asOf,legend,
+    return {rows,last,day,asOf:report.asOf,legend,
+      goals:[core.target,core.upperTarget].map(target=>{
+        const group=rows.filter(r=>r.target===target);
+        return {target,count:group.length,qty:group.reduce((n,r)=>n+r.qty,0)};
+      }),
       no:rows.filter(r=>r.award==='N').length,
       under:rows.filter(r=>r.gap>0).length,
       total:rows.reduce((v,r)=>v+r.qty,0),
@@ -64,9 +70,14 @@
   }
   const gapText=r=>r.gap===null?'—':r.gap?'差'+money(r.gap):'達標';
   function reminder(m){
-    const out=['【北一二C｜九店追分 '+money(m.target)+'】',
+    const out=['【北一二C｜九店追分】',
       '12/'+m.last+' 推估｜N '+m.no+' 店｜'+(m.last===31?'本月結束':'至 12/'+m.day+' 共補 '+m.total+' 台')];
+    let previous;
     for(const r of m.rows){
+      if(previous!==r.target){
+        out.push(r.target===null?'【待核對】':'【目標 '+money(r.target)+'】');
+        previous=r.target;
+      }
       const tail=action(r);
       out.push(r.award+' '+r.name+' '+money(r.projected)+' '+gapText(r)+(tail==='免補'?'':'｜'+tail));
       if(tags(r).length)out.push(' ↳ '+tags(r).join('、'));
@@ -97,7 +108,7 @@
     }
     const layout=m.rows.map(r=>{
       const lines=wrap(tags(r),352,13,600,'   ');
-      return {r,lines,h:lines.length?37+lines.length*19:40};
+      return {r,lines,h:lines.length?32+lines.length*18:36};
     });
     const legend=m.legend.flatMap(line=>wrap(Array.from(line),360,12,500,''));
     if(m.errors)legend.push('合計不含 '+m.errors+' 家待核對門市。');
@@ -114,27 +125,29 @@
     text('北一二C   /   12 月台獎',15,17,12,600,'#d4ebe6');
     text('12/'+m.last+' 日報',375,17,12,600,'#d4ebe6','right');
     text('九店追分總覽',14,44,23,800,'#ffffff');
-    text('目標 '+money(m.target),375,44,19,700,'#ffe4aa','right');
+    text(m.goals.map(g=>money(g.target)+' × '+g.count+'店').join('   '),375,44,14,700,'#ffe4aa','right',211);
     text('未領獎 '+m.no+' 店   ·   低於目標 '+m.under+' 店',15,73,13,600,'#ffffff','left',190);
     text(m.last===31?'本月已結束':'至 12/'+m.day+' 共補 '+m.total+' 台',375,73,13,700,'#ffe4aa','right',165);
     rect(0,89,width,29,'#e6efee');
     text('店點 / 領獎',15,103,12,700,muted);
-    text('目前推估',192,103,12,700,muted,'right');
-    text('距 $9,000',289,103,12,700,muted,'right');
+    text('目前推估',179,103,12,700,muted,'right');
+    text('目標',247,103,12,700,muted,'right');
+    text('差額',311,103,12,700,muted,'right');
     text('主攻',374,103,12,700,muted,'right');
     let y=118;
     layout.forEach(({r,lines,h},idx)=>{
       const no=r.award==='N',flag=no?red:r.award==='Y'?green:muted;
-      const base=y+(lines.length?18:20);
+      const base=y+(lines.length?16:18);
       rect(0,y,width,h,no?'#fff0f1':idx%2?'#ffffff':'#f6f9f9');
       if(no)rect(0,y,4,h,red);
       rect(13,base-10,20,20,flag);
       text(r.award,23,base,13,800,'#ffffff','center',18);
-      text(r.name,39,base,15,700,no?red:ink,'left',77);
-      text(money(r.projected),192,base,16,700,ink,'right',72);
-      text(gapText(r),289,base,14,700,r.gap?orange:muted,'right',88);
-      text(action(r),374,base,15,700,r.error||r.shortfall?red:r.qty?green:muted,'right',77);
-      lines.forEach((l,i)=>text(l,15,y+39+19*i,13,600,r.error?red:ink,'left',358));
+      text(r.name,39,base,14,700,no?red:ink,'left',71);
+      text(money(r.projected),179,base,14,700,ink,'right',65);
+      text(money(r.target),247,base,14,700,r.target===core.upperTarget?'#115a8a':ink,'right',64);
+      text(r.gap===0?'達標':money(r.gap),311,base,14,700,r.gap?orange:muted,'right',58);
+      text(action(r),376,base,14,700,r.error||r.shortfall?red:r.qty?green:muted,'right',60);
+      lines.forEach((l,i)=>text(l,15,y+36+18*i,13,600,r.error?red:ink,'left',358));
       y+=h;
       rect(12,y-0.65,width-24,0.65,'#d5e4e2');
     });

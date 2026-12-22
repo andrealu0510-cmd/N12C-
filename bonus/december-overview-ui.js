@@ -32,9 +32,11 @@
     shop.append(el('span',r.award,'nine-flag'),el('span',r.name));
     shop.setAttribute('aria-label',r.name+' 領獎 '+r.award+'，查看單店試算');
     shop.onclick=()=>inspect(r.name,m.day);
-    const gap=el('span',O.gapText(r),r.gap?'nine-gap':'nine-met');
+    const gap=el('span',r.gap===0?'達標':O.money(r.gap),r.gap?'nine-gap':'nine-met');
+    const target=el('strong',O.money(r.target),'nine-target');
+    if(r.target===root.DecemberTarget.upperTarget)target.classList.add('nine-upper');
     const qty=el('strong',O.action(r),r.qty?'nine-qty':'nine-met');
-    box.append(shop,el('strong',O.money(r.projected),'nine-money'),gap,qty);
+    box.append(shop,el('strong',O.money(r.projected),'nine-money'),target,gap,qty);
     const chips=O.tags(r);
     if(chips.length){
       const models=el('div',null,'nine-models');
@@ -44,11 +46,11 @@
     return box;
   }
   function render(m,inspect){
-    $('Source').textContent='12/'+m.last+' 日報 · 目標 '+O.money(m.target);
+    $('Source').textContent='12/'+m.last+' 日報 · '+m.goals.map(g=>O.money(g.target)+'×'+g.count+'店').join('／');
     $('Meta').append(el('span','未領獎 '+m.no+' 店'),el('span','低於目標 '+m.under+' 店'),
       el('strong',m.last===31?'本月已結束':'合計補 '+m.total+' 台'));
     const head=el('div',null,'nine-head');head.setAttribute('role','presentation');
-    for(const s of ['店點 / 領獎','目前推估','距 $9,000','主攻'])head.append(el('span',s));
+    for(const s of ['店點 / 領獎','目前推估','目標','差額','主攻'])head.append(el('span',s));
     $('Grid').replaceChildren(head,...m.rows.map(r=>row(r,m,inspect)));
     $('Legend').replaceChildren(...m.legend.map(l=>el('span',l)));
     for(const r of m.rows.filter(r=>r.error))$('Issues').append(el('p',r.name+'｜'+r.error));
@@ -103,7 +105,7 @@
       if(!blob)throw Error('PNG');
       imageURL=URL.createObjectURL(blob);
       const link=$('Image');link.href=imageURL;link.hidden=false;
-      const a=el('a');a.download='北一二C_九店追分總覽_'+m.asOf+'_主攻12'+String(m.day).padStart(2,'0')+'.png';
+      const a=el('a');a.download='北一二C_九店雙目標追分_'+m.asOf+'_主攻12'+String(m.day).padStart(2,'0')+'.png';
       a.href=imageURL;document.body.append(a);a.click();a.remove();
       $('Status').textContent='圖片已產生。若未自動下載，可開啟原圖儲存。';
     }catch{

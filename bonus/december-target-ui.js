@@ -27,6 +27,7 @@
     for(const k of ['Store','Date','Source','Inputs','Info'])$(k).replaceChildren();
     $('Adjust').open=false;$('Adjust').hidden=true;$('Steps').open=false;
     $('Basis').value='actual';
+    $('Title').textContent='店點追分試算';
     report=null;schedule=null;keyOf=null;data=null;drafts.clear();fields=[];
   }
   function values(){
@@ -75,12 +76,15 @@
     const badge=node('span',s.award==='Y'?'Y 可領獎':s.award==='N'?'N 未領獎':'資格未提供','goal-badge');
     badge.dataset.yn=s.award;
     const badgeValue=v=>Number.isFinite(v)?cash(v):'—';
+    const target=C.targetFor(s.projectedBonus);
+    $('Title').textContent=s.name+'｜目標 '+badgeValue(target);
     $('Info').append(badge,node('span',Number.isFinite(s.rank)?'排名 '+fmt(s.rank):'排名未提供'),
-      node('span','日報實績 '+badgeValue(s.actualBonus)),node('span','日報推估 '+badgeValue(s.projectedBonus)));
+      node('span','日報實績 '+badgeValue(s.actualBonus)),node('span','日報推估 '+badgeValue(s.projectedBonus)),
+      node('strong',target===null?'缺推估金額':'推估'+gap(target-s.projectedBonus)));
     try{
       data=C.prepare(report,s,schedule,keyOf);
       if(data.last===31){
-        $('Outcome').append(node('strong','12 月已結束，實績'+gap(C.target-s.actualBonus)+'。請以最終結算為準。'));
+        $('Outcome').append(node('strong','12 月已結束，實績'+gap(target-s.actualBonus)+'。請以最終結算為準。'));
         return;
       }
       makeInputs();$('Adjust').hidden=false;update();
@@ -104,10 +108,10 @@
       $('Custom').textContent='已填專案 '+r.manualLine+' 台、空機 '+r.manualDevice+' 台，排除 '+skipped+' 組';
       $('Adjust').querySelector('summary').textContent='調整預計成交、空機與缺貨機款'+(e.size?'（已調整 '+e.size+' 組）':'');
       const box=node('div',undefined,'goal-summary');
-      box.append(metric(act?'目前實績':date+' 無新增推估',cash(r.baseline),gap(C.target-r.baseline)),
+      box.append(metric(act?'目前實績':date+' 無新增推估',cash(r.baseline),gap(r.target-r.baseline)),
         metric(r.short?'可補專案上線':planned?'另補專案上線':'需補專案上線',r.qty+' 台',
           r.qty?'共 '+days+' 天，日均 '+Number((r.qty/days).toFixed(1))+' 台':'無須再補專案'),
-        metric('完成後'+which,cash(r.amount),r.short?'仍差 '+cash(r.short):'達標餘額 '+cash(r.amount-C.target)));
+        metric('完成後'+which,cash(r.amount),r.short?'仍差 '+cash(r.short):'達標餘額 '+cash(r.amount-r.target)));
       const status=node('p','完成後原始實績 '+cash(r.actual)+'　／　'+date+' 推估 '+cash(r.projected),'goal-totals');
       $('Outcome').append(box,status);
       if(planned)$('Outcome').append(node('p','另含自填專案 '+r.manualLine+' 台、空機 '+r.manualDevice+' 台。計入後'+which+' '+cash(r.fixed)+'，'+gap(r.need)+'。'));
@@ -153,7 +157,7 @@
         list.append(line);
       }
       const text=['【'+s.name+'｜台獎追分】','日報截至 12/'+data.last+'，領獎 '+(s.award||'—')+'，實績 '+cash(s.actualBonus)+'，推估 '+cash(s.projectedBonus),
-        '目標 '+date+' 前（含當日）'+which+' '+cash(C.target)];
+        '目標 '+date+' 前（含當日）'+which+' '+cash(r.target)];
       if(planned){
         text.push('自填新增量（已列入試算）');
         for(const z of r.details.filter(x=>x.l||x.u))text.push('・'+shortName(z)+' '+[z.l?'專案 '+z.l+' 台':'',z.u?'空機 '+z.u+' 台':''].filter(Boolean).join('、'));

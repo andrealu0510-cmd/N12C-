@@ -77,7 +77,7 @@
 .dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
 #decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
-</style><link rel="stylesheet" href="december-target.css?v=1222-1"><link rel="stylesheet" href="december-overview.css?v=1222-2"></head><body>
+</style><link rel="stylesheet" href="december-target.css?v=1222-1"><link rel="stylesheet" href="december-overview.css?v=1222-3"></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login"><small>2026年11月 · 11/02啟用</small><h1 id="loginTitle">門市閱讀版</h1><p>沿用原本閱讀密碼；管理員帳密維持不變。</p><form id="loginForm"><label id="employeeWrap" hidden>管理員員編<input id="employee" value="5512297" autocomplete="username"></label><label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label><button id="loginSubmit" class="primary">登入11月看板</button><p id="loginError" class="error" role="alert"></p></form><a id="modeLink" href="?admin=1">管理員登入 →</a></section>
@@ -112,7 +112,7 @@
 <button type="button" id="sdManager" aria-pressed="true">店長</button>
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
 <button type="button" id="sdSales" aria-pressed="false">同仁</button>
-<button type="button" id="sdPlanButton" aria-pressed="false" aria-controls="sdTarget">$9,000 追分試算</button>
+<button type="button" id="sdPlanButton" aria-pressed="false" aria-controls="sdTarget">單店追分試算</button>
 <button type="button" id="sdOverviewButton" aria-pressed="false" aria-controls="sdOverview">九店追分總覽</button>
 </div>
 <section id="sdOverview" aria-labelledby="nineTitle" hidden>
@@ -130,9 +130,9 @@
   <textarea id="nineText" rows="8" readonly aria-label="九店群組提醒文字" hidden></textarea>
   <div id="nineGrid" role="list" aria-label="九店目前推估、領獎資格、差額和主攻台數"></div>
   <div id="nineLegend"></div>
-  <div id="nineNote">差額按日報推估，主攻按目標日（含當天）重算。點店名可看單店試算。</div>
+  <div id="nineNote">日報推估超過 $9,000 改追 $11,000。主攻台數算到目標日（含當天）。點店名查看單店試算。</div>
   <details><summary>試算說明與資料檢查</summary>
-    <p>領獎 N 優先，同組按目前差額由大到小排列。推估達 $9,000 仍須看排名，Y／N 以日報為準。未加權金額最終依營管 D+30 結算。</p>
+    <p>領獎 N 優先，同資格先列 $9,000 組，再列 $11,000 組。各組按目前差額由大到小排列。金額達標仍須看排名，Y／N 以日報為準。最終依營管 D+30 結算。</p>
     <p>預設日報隔天。九店均依已發布的 01-08-03 日報計算，不含單店手動調整或新增空機。台數為目標日前累計需補的專案上線量，「守」表示目前已達金額，仍需補量才能維持。</p>
     <div id="nineIssues"></div>
   </details>
@@ -143,7 +143,7 @@
     <button type="button" id="goalCopy" disabled>複製群組提醒</button></div>
   <div class="goal-filters">
     <label>選擇門市<select id="goalStore"></select></label>
-    <label>達標方式<select id="goalBasis"><option value="actual">實績達 $9,000</option><option value="projected">推估達 $9,000</option></select></label>
+    <label>達標方式<select id="goalBasis"><option value="actual">按實績達標</option><option value="projected">按推估達標</option></select></label>
     <label>目標日（含當天）<select id="goalDate"></select></label>
   </div>
   <div id="goalInfo"></div>
@@ -160,6 +160,7 @@
   <div id="goalList"></div>
   <details id="goalSteps"><summary>分段執行順序與每次跨級增額</summary><ol id="goalOrder"></ol></details>
   <details class="goal-help"><summary>計算方式與領獎資格</summary>
+    <p>日報推估原始獎金超過 $9,000，目標自動提高至 $11,000。其餘店點維持 $9,000。兩種達標方式共用同一目標，每次發布日報後重新判定。</p>
     <p>採 12 月店長獎勵辦法第 13、14 頁，合計 44 組實績與空機。推薦範圍為 19 組重點 SD 專案上線，依 50%、80%、100%、120%、200% 級距的獎金差額，找出所需新增上線台數最少的組合。同台數取獎金較高者。</p>
     <p>實績依月目標計算。推估以目標日累計上線台數 × 31 ÷ 日數 ÷ 月目標計算，空機依各組累計台數 × 31 ÷ 日數四捨五入。其餘未列項目假設沒有新成交。空機依填入數量另計，不會自動假設有空機客源。</p>
     <p>所有試算均為排名加權前的原始獎金。店長排名前 80% 才能領獎，同額看 KPI 總達成率，共店另依規定折半，最終以營管 D+30 結算為準。試算不修改日報。</p>
@@ -223,7 +224,7 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1222-1"></script><script src="december-target-ui.js?v=1222-1"></script><script src="december-overview.js?v=1222-2"></script><script src="december-overview-ui.js?v=1222-2"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1222-3"></script><script src="december-target-ui.js?v=1222-3"></script><script src="december-overview.js?v=1222-3"></script><script src="december-overview-ui.js?v=1222-3"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
