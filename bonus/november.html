@@ -77,7 +77,7 @@
 .dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
 #decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
-</style><link rel="stylesheet" href="december-target.css?v=1222-1"></head><body>
+</style><link rel="stylesheet" href="december-target.css?v=1222-1"><link rel="stylesheet" href="december-overview.css?v=1222-2"></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login"><small>2026年11月 · 11/02啟用</small><h1 id="loginTitle">門市閱讀版</h1><p>沿用原本閱讀密碼；管理員帳密維持不變。</p><form id="loginForm"><label id="employeeWrap" hidden>管理員員編<input id="employee" value="5512297" autocomplete="username"></label><label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label><button id="loginSubmit" class="primary">登入11月看板</button><p id="loginError" class="error" role="alert"></p></form><a id="modeLink" href="?admin=1">管理員登入 →</a></section>
@@ -98,7 +98,7 @@
 </div><section id="sdWorkspace" class="panel" hidden aria-labelledby="sdTitle">
 <div class="sectionhead"><div><small>2026 年 12 月｜12/1–12/31</small><h1 id="sdTitle">重點 SD 系列｜目標與領獎進度</h1>
 <p id="sdReportDate"></p></div></div>
-<section class="dec-import" aria-labelledby="decImportTitle">
+<section class="dec-import" id="decImport" aria-labelledby="decImportTitle">
 <h2 id="decImportTitle">上傳 12 月日報</h2>
 <p>選擇 01-08-03 店點或 01-08-04 個人 Excel，可一次選兩份。單獨發布時只更新該份日報。</p>
 <div class="dec-import-actions">
@@ -113,7 +113,31 @@
 <button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
 <button type="button" id="sdSales" aria-pressed="false">同仁</button>
 <button type="button" id="sdPlanButton" aria-pressed="false" aria-controls="sdTarget">$9,000 追分試算</button>
+<button type="button" id="sdOverviewButton" aria-pressed="false" aria-controls="sdOverview">九店追分總覽</button>
 </div>
+<section id="sdOverview" aria-labelledby="nineTitle" hidden>
+  <div class="nine-top">
+    <div><h2 id="nineTitle">九店追分總覽</h2><span id="nineSource"></span></div>
+    <label>主攻至 <select id="nineDate" aria-label="九店主攻目標日，含當天"></select></label>
+  </div>
+  <div class="nine-meta" id="nineMeta" aria-live="polite"></div>
+  <div class="nine-actions">
+    <button type="button" id="nineDownload" class="primary" disabled>下載九店圖片</button>
+    <button type="button" id="nineCopy" disabled>複製群組提醒</button>
+  </div>
+  <p id="nineStatus" role="status"></p>
+  <a id="nineImage" hidden target="_blank" rel="noopener">開啟原圖／手機長按儲存</a>
+  <textarea id="nineText" rows="8" readonly aria-label="九店群組提醒文字" hidden></textarea>
+  <div id="nineGrid" role="list" aria-label="九店目前推估、領獎資格、差額和主攻台數"></div>
+  <div id="nineLegend"></div>
+  <div id="nineNote">差額按日報推估，主攻按目標日（含當天）重算。點店名可看單店試算。</div>
+  <details><summary>試算說明與資料檢查</summary>
+    <p>領獎 N 優先，同組按目前差額由大到小排列。推估達 $9,000 仍須看排名，Y／N 以日報為準。未加權金額最終依營管 D+30 結算。</p>
+    <p>預設日報隔天。九店均依已發布的 01-08-03 日報計算，不含單店手動調整或新增空機。台數為目標日前累計需補的專案上線量，「守」表示目前已達金額，仍需補量才能維持。</p>
+    <div id="nineIssues"></div>
+  </details>
+  <a class="nine-upload" href="#decImport">上傳或重讀已發布日報</a>
+</section>
 <section id="sdTarget" aria-labelledby="goalTitle" hidden>
   <div class="goal-title"><div><h2 id="goalTitle">店點追分試算</h2><p id="goalSource"></p></div>
     <button type="button" id="goalCopy" disabled>複製群組提醒</button></div>
@@ -199,7 +223,7 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1222-1"></script><script src="december-target-ui.js?v=1222-1"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1222-1"></script><script src="december-target-ui.js?v=1222-1"></script><script src="december-overview.js?v=1222-2"></script><script src="december-overview-ui.js?v=1222-2"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
@@ -226,7 +250,7 @@
   const cash=new Intl.NumberFormat('zh-TW');
   const roleButtons={manager:$('sdManager'),supervisor:$('sdSupervisor'),sales:$('sdSales')};
   const firstRole={people:'sales',supervisor:'supervisor'}[p.get('view')];
-  let planOpen=p.get('view')==='plan';
+  let activePanel=['plan','overview'].includes(p.get('view'))?p.get('view'):'regular';
   let token=null, rules=null, report=null, attempt=0, selectedRole=names.includes(firstRole)?firstRole:'manager';
   async function get(path,body){
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
@@ -240,6 +264,7 @@
     DecemberPersonalChase.clear();
     DecemberStoreBoard.clear();
     window.DecemberTargetUI?.clear();
+    window.DecemberOverviewUI?.clear();
     for(const id of ['sdAwards','sdProgress','sdSubject','sdStoreFilter','sdReportDate','sdAwardCount','sdSupervisorPlan','sdHighAwardList'])$(id).replaceChildren();
     try{const saved=JSON.parse(sessionStorage.getItem(key)||'null');if(saved?.role==='admin')sessionStorage.removeItem(key);}catch{}
     $('sdWorkspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;
@@ -438,8 +463,7 @@
     $('sdStoreTools').hidden=role!=='manager';
     $('sdStandardAwards').hidden=role==='manager';
     showAwards();
-    for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(name===role));
-    showPlan(planOpen);
+    showPanel(activePanel);
     const d=rules[role], table=el('table'), head=el('thead'), row=el('tr'), body=el('tbody');
     const unit=role==='sales'?'（元／門）':'（元／組）';
     const regional=role==='supervisor';
@@ -466,15 +490,28 @@
     $('sdNotes').textContent='依 12 月 DS 手機銷售獎勵辦法第 '+d.source+' 頁。D+30 結算，依各角色原辦法取競賽總獎金前 80%；同額時依 KPI 總達成率排名。'+d.note;
   }
   let revision=null, pending=new Map(), selection=0, busy=false;
-  function showPlan(open){
-    planOpen=open;
-    $('sdPlanButton').setAttribute('aria-pressed',String(open));
-    $('sdTarget').hidden=!open;
-    $('sdRegular').hidden=open;
-    for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(!open&&name===selectedRole));
-    if(open&&!window.DecemberTargetUI)$('goalWarn').textContent='追分工具尚未載入，請重新整理網頁。';
+  function showPanel(view){
+    activePanel=view;
+    const isPlan=view==='plan',isOverview=view==='overview';
+    $('sdPlanButton').setAttribute('aria-pressed',String(isPlan));
+    $('sdOverviewButton').setAttribute('aria-pressed',String(isOverview));
+    $('sdTarget').hidden=!isPlan;
+    $('sdOverview').hidden=!isOverview;
+    $('sdWorkspace').classList.toggle('nine-open',isOverview);
+    $('sdRegular').hidden=isPlan||isOverview;
+    for(const name of names)roleButtons[name].setAttribute('aria-pressed',String(view==='regular'&&name===selectedRole));
+    if(isPlan&&!window.DecemberTargetUI)$('goalWarn').textContent='追分工具尚未載入，請重新整理網頁。';
+    if(isOverview&&!window.DecemberOverviewUI)$('nineStatus').textContent='九店總覽尚未載入，請重新整理網頁。';
   }
-  $('sdPlanButton').onclick=()=>showPlan(true);
+  $('sdPlanButton').onclick=()=>showPanel('plan');
+  $('sdOverviewButton').onclick=()=>showPanel('overview');
+  function openStorePlan(name,day){
+    showPanel('plan');
+    if(!window.DecemberTargetUI)return;
+    $('goalStore').value=name;$('goalDate').value=String(day);$('goalBasis').value='projected';
+    $('goalStore').dispatchEvent(new Event('change'));
+    $('sdRoleGroup').scrollIntoView({block:'start'});
+  }
   const filesInput=$('decReportFiles'), publish=$('decPublish'), reload=$('decReload');
   function message(text,error=false){
     const status=$('decUploadStatus');status.textContent=text;status.classList.toggle('error',error);
@@ -523,6 +560,7 @@
     report=latest;revision=version;
     DecemberStoreBoard.bind(report,rules.manager);
     window.DecemberTargetUI?.bind(report,rules.manager,DecemberStoreBoard.modelKey,p.get('store'));
+    window.DecemberOverviewUI?.bind(report,rules.manager,DecemberStoreBoard.modelKey,openStorePlan);
     $('sdReportDate').textContent='已發布｜店點 01-08-03 截至 '+report.asOf+'　／　個人 01-08-04 截至 '+personDate;
     fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
     if(report.stores.some(s=>s.name===oldScope))$('sdStoreFilter').value=oldScope;
@@ -560,7 +598,7 @@
     try{sessionStorage.setItem(key,JSON.stringify(s));}catch{}
     $('login').hidden=true;$('sdWorkspace').hidden=false;$('logout').hidden=false;
   }
-  for(const role of names)roleButtons[role].onclick=()=>{planOpen=false;render(role);};
+  for(const role of names)roleButtons[role].onclick=()=>{activePanel='regular';render(role);};
   $('togglePassword').onclick=()=>{const pass=$('password');pass.type=pass.type==='password'?'text':'password';$('togglePassword').textContent=pass.type==='password'?'顯示':'隱藏';};
   $('logout').onclick=async()=>{const revoke=get('n12c-bonus-api/logout',{});reset();try{await revoke;}catch{}};
   $('loginForm').onsubmit=async e=>{

@@ -1,0 +1,70 @@
+/* Keep the nine-store sheet above upload controls when its tab is open. */
+#sdWorkspace.nine-open{display:flex;flex-direction:column}
+#sdWorkspace.nine-open>.sectionhead{display:none}
+#sdWorkspace.nine-open>#sdRoleGroup{order:-2;margin-top:0}
+#sdWorkspace.nine-open>#sdOverview{order:-1;margin:0}
+#sdWorkspace #sdOverviewButton{color:#0c594a;border-color:#29816f;background:#f2faf8}
+#sdWorkspace #sdOverviewButton[aria-pressed=true]{color:white;background:#10534c;border-color:#10534c}
+#sdOverview{max-width:1060px;width:100%;align-self:flex-start;min-width:0;font-variant-numeric:tabular-nums;color:#15343c}
+#sdOverview .nine-top,#nineMeta,#sdOverview .nine-actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#sdOverview .nine-top{padding:13px 17px 6px;background:#103f43;color:white;border-radius:12px 12px 0 0}
+#sdOverview h2{margin:0;font-size:23px;line-height:1.35}
+#nineSource{font-size:15px;color:#e4f5f0}
+#sdOverview .nine-top label{font-size:15px;text-align:right;white-space:nowrap}
+#nineDate{color:#15343c;background:white;font-size:16px;font-weight:750;padding:7px;min-height:40px}
+#nineMeta{background:#103f43;color:white;padding:6px 17px 11px;font-size:16px;border-radius:0 0 12px 12px}
+#nineMeta strong{color:#ffe4aa}
+#sdOverview .nine-actions{margin:10px 0;justify-content:flex-start}
+#nineGrid{--cols:minmax(136px,1.2fr) minmax(105px,.85fr) minmax(105px,.85fr) minmax(73px,.6fr) minmax(260px,2.7fr);margin:0}
+#nineGrid .nine-row,#nineGrid .nine-head{display:grid;grid-template-columns:var(--cols);align-items:center;text-align:right;column-gap:15px;padding:7px 14px;border-bottom:1px solid #d9e6e5}
+#nineGrid .nine-head{color:#385965;background:#e6efee;font-size:14px;font-weight:750}
+#nineGrid .nine-head:after{content:'建議機款 × 上線台數';text-align:left}
+#nineGrid .nine-head>:first-child{text-align:left}
+#nineGrid .nine-row{font-size:17px;background:white}
+#nineGrid .nine-row:nth-child(even){background:#f6f9f9}
+#nineGrid .nine-row[data-yn=N]{background:#fff0f1;box-shadow:inset 4px 0 #a3223a}
+#nineGrid .nine-shop{display:flex;gap:7px;align-items:center;border:0;background:transparent;min-width:0;min-height:35px;padding:0;text-align:left;font-weight:800;color:#15343c}
+#nineGrid .nine-shop:hover{color:#1b597c;text-decoration:underline}
+#nineGrid .nine-flag{display:inline-grid;place-items:center;width:21px;height:21px;flex-shrink:0;background:#506b70;color:white;font-size:14px;font-weight:800;line-height:1;border-radius:4px}
+#nineGrid [data-yn=N] .nine-shop,#nineGrid [data-missing=true] .nine-models{color:#a3223a}
+#nineGrid [data-yn=N] .nine-flag{background:#a3223a}
+#nineGrid [data-yn=Y] .nine-flag{background:#086449}
+#nineGrid .nine-money,#nineGrid .nine-gap,#nineGrid .nine-qty,#nineGrid .nine-met{white-space:nowrap}
+#nineGrid .nine-gap{color:#964009;font-weight:750}
+#nineGrid .nine-qty{color:#07654b}
+#nineGrid .nine-met{color:#526970;font-size:.9em}
+#nineGrid .nine-models{display:flex;flex-wrap:wrap;gap:3px 12px;text-align:left;font-size:15px;font-weight:650;line-height:1.4;color:#1b4351;overflow-wrap:anywhere}
+#nineLegend,#nineNote,#sdOverview details p,#sdOverview summary,#sdOverview .nine-upload,#sdOverview #nineImage,#sdOverview #nineStatus{font-size:14px;line-height:1.5;color:#49646c}
+#nineLegend{display:flex;flex-wrap:wrap;gap:0 1em;padding-top:7px}
+#sdOverview #nineImage,#sdOverview .nine-upload{display:inline-block;padding:5px 0;color:#12584e}
+#nineText{width:100%;font:inherit}
+#sdOverview #nineStatus:empty{display:none}
+#sdOverview details{margin-top:8px}
+#nineIssues p{overflow-wrap:anywhere}
+@media(max-width:900px){
+  #nineGrid{--cols:1.39fr 1fr 1.12fr .82fr}
+  #nineGrid .nine-head:after{display:none}
+  #nineGrid .nine-row,#nineGrid .nine-head{padding:4px 9px;column-gap:4px}
+  #nineGrid .nine-models{grid-column:1/-1;gap:1px 9px;padding-bottom:3px;font-size:14px}
+  #nineGrid .nine-row{font-size:16px}
+}
+@media(max-width:640px){
+  #sdWorkspace #sdRoleGroup{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:7px}
+  #sdWorkspace #sdRoleGroup button{grid-column:span 2;font-size:15px;padding:5px 1px;min-height:39px}
+  #sdWorkspace #sdRoleGroup #sdPlanButton,#sdWorkspace #sdRoleGroup #sdOverviewButton{grid-column:span 3}
+  #sdWorkspace.nine-open{padding:7px;margin:8px -6px 0}
+  #sdWorkspace.nine-open .dec-import{max-width:100%;min-width:0}
+  #sdOverview .nine-top{padding:7px 10px 3px}
+  #sdOverview h2{font-size:18px}
+  #sdOverview .nine-top label,#nineSource{font-size:13px}
+  #nineMeta{font-size:13px;padding:3px 10px 7px}
+  #sdOverview .nine-actions{margin:6px 0;gap:6px}
+  #sdOverview .nine-actions button{flex:1;font-size:15px;padding:6px 3px;min-height:39px}
+  #nineGrid .nine-shop{min-height:29px;gap:4px;letter-spacing:-.03em;font-size:clamp(13px,3.9vw,16px)}
+  #nineGrid .nine-flag{font-size:12px;width:18px;height:18px}
+  #nineGrid .nine-row{font-size:clamp(13px,3.85vw,16px);padding:3px 7px;line-height:1.3}
+  #nineGrid .nine-head{font-size:12px;padding:4px 7px}
+  #nineGrid .nine-models{font-size:clamp(12px,3.55vw,14px);gap:1px 8px}
+  #nineLegend,#nineNote{font-size:12px}
+  #sdOverview summary{font-size:14px}
+}
