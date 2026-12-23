@@ -77,7 +77,7 @@
 .dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
 #decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
-</style><link rel="stylesheet" href="december-target.css?v=1222-1"><link rel="stylesheet" href="december-overview.css?v=1222-3"></head><body>
+</style><link rel="stylesheet" href="december-target.css?v=1223-1"><link rel="stylesheet" href="december-overview.css?v=1223-1"></head><body>
 <header><a href="../portal/">‹ 工作窗口</a><b>北一二C｜台獎工作台</b><a id="personalLink" href="personal.html">個人台獎風雲榜</a><a id="octoberLink" href="./?period=2026-10">10月報表</a><a id="sdPeriodLink" hidden href="?period=2026-12&amp;admin=1">12 月重點 SD 系列</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login"><small>2026年11月 · 11/02啟用</small><h1 id="loginTitle">門市閱讀版</h1><p>沿用原本閱讀密碼；管理員帳密維持不變。</p><form id="loginForm"><label id="employeeWrap" hidden>管理員員編<input id="employee" value="5512297" autocomplete="username"></label><label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label><button id="loginSubmit" class="primary">登入11月看板</button><p id="loginError" class="error" role="alert"></p></form><a id="modeLink" href="?admin=1">管理員登入 →</a></section>
@@ -121,6 +121,14 @@
     <label>主攻至 <select id="nineDate" aria-label="九店主攻目標日，含當天"></select></label>
   </div>
   <div class="nine-meta" id="nineMeta" aria-live="polite"></div>
+  <div class="nine-options">
+    <label>督導折算目標 <select id="nineGoal"><option value="10000">穩 $10,000</option><option value="9000">守 $9,000</option></select></label>
+    <label><input id="nineFocus" type="checkbox" checked> A57 組追 100%</label>
+  </div>
+  <div id="nineDistrict" aria-live="polite"></div>
+  <details id="nineBreakdown"><summary>督導區差額、主攻合計與各店 A57 跨級台數</summary>
+    <div id="nineAnalysis"></div>
+  </details>
   <div class="nine-actions">
     <button type="button" id="nineDownload" class="primary" disabled>下載九店圖片</button>
     <button type="button" id="nineCopy" disabled>複製群組提醒</button>
@@ -130,8 +138,10 @@
   <textarea id="nineText" rows="8" readonly aria-label="九店群組提醒文字" hidden></textarea>
   <div id="nineGrid" role="list" aria-label="九店目前推估、領獎資格、差額和主攻台數"></div>
   <div id="nineLegend"></div>
-  <div id="nineNote">日報推估超過 $9,000 改追 $11,000。主攻台數算到目標日（含當天）。點店名查看單店試算。</div>
+  <div id="nineNote">A57 組顯示上線／月目標。「派」已計入合計，「備」是跨下一級的參考量，備選和加碼都不用加進派工。點店名看完整派工。日報推估超過 $9,000 改追 $11,000。</div>
   <details><summary>試算說明與資料檢查</summary>
+    <p>督導區依 12 月辦法第 15、16、19 頁與日報「北一二C」列獨立重算 44 組。專案級距為 80%、90%、100%、120%、200%。領獎須進前 80%，依名次加權 1.25、1.15、1 或 0.9。以 0.9 保守估算並捨去小數，守 $9,000 需原始 $10,000，穩 $10,000 需原始 $11,112。排名與實領均可能變動。</p>
+    <p>先按各店目標試算，再比較含 A57 組的替代組合，整區仍有缺口才加派。按主攻日換算 A57 組全區推估 100%，可取消勾選。這是管理目標，非額外領獎條件。全區與各店共用同一批上線，無須再加總。「助」代表支援全區。調整單店不會更動總覽。</p>
     <p>領獎 N 優先，同資格先列 $9,000 組，再列 $11,000 組。各組按目前差額由大到小排列。金額達標仍須看排名，Y／N 以日報為準。最終依營管 D+30 結算。</p>
     <p>預設日報隔天。九店均依已發布的 01-08-03 日報計算，不含單店手動調整或新增空機。台數為目標日前累計需補的專案上線量，「守」表示目前已達金額，仍需補量才能維持。</p>
     <div id="nineIssues"></div>
@@ -169,6 +179,7 @@
 <div id="sdRegular">
 <section id="sdHighAwards" aria-labelledby="sdHighAwardsTitle" hidden>
 <h2 id="sdHighAwardsTitle">督導高額台獎優先追</h2>
+<button type="button" id="sdDistrictButton">看督導 $9,000／$10,000 與九店 A57 派工</button>
 <p>按跨到下一級的每組上線獎金由高到低排列，同額先追差距小的機款。</p>
 <div id="sdHighAwardList"></div>
 </section>
@@ -224,7 +235,7 @@
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
 <dialog id="importDialog"><div class="sectionhead"><h2>STEP 2｜核對後發布11月</h2><button id="cancelImport">關閉 ×</button></div><p id="filename"></p><label>匯入用途<select id="importKind"><option value="actual">實績報表（台數＋目標＋原表金額）</option><option value="targets">只更新月目標（不改實績）</option></select></label><label>來源頁籤<select id="sheetSelect"></select></label><div id="preview" class="tablewrap"></div><p id="importWarnings"></p><label><span id="dateLabel">報表截至日</span><input id="reportDate" type="date" min="2026-11-01" max="2026-11-30"></label><label id="targetChoice" class="check"><input id="useTargets" type="checkbox" checked>採用Excel內目標數，取代對應的暫估目標。</label><label class="check"><input id="ack" type="checkbox">已確認匯入用途、月份、門市及數字。空白保持未提供，不當成0；確認後同步門市。</label><p id="publishMessage" class="error" role="alert"></p><button id="publishButton" class="primary" disabled>確認更新並發布</button></dialog>
-<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1222-3"></script><script src="december-target-ui.js?v=1222-3"></script><script src="december-overview.js?v=1222-3"></script><script src="december-overview-ui.js?v=1222-3"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
+<script src="december-store-board.js?v=20261207-1"></script><script src="december-personal-chase.js?v=20261205-1"></script><script src="december-target.js?v=1223-1"></script><script src="december-target-ui.js?v=1223-1"></script><script src="december-district.js?v=1223-1"></script><script src="december-overview.js?v=1223-1"></script><script src="december-overview-ui.js?v=1223-1"></script><script src="parser.js?v=1206-1"></script><script src="december-import.js?v=20261211-1"></script><script src="november-core.js?v=1102-1"></script><script src="november-excel.js?v=1102-2"></script><script>
 (()=>{
   const $=id=>document.getElementById(id);
   const p=new URLSearchParams(location.search), admin=p.get('admin')==='1', december=p.get('period')==='2026-12';
@@ -506,11 +517,13 @@
   }
   $('sdPlanButton').onclick=()=>showPanel('plan');
   $('sdOverviewButton').onclick=()=>showPanel('overview');
-  function openStorePlan(name,day){
+  $('sdDistrictButton').onclick=()=>{showPanel('overview');$('sdRoleGroup').scrollIntoView({block:'start'});};
+  function openStorePlan(name,day,items){
     showPanel('plan');
     if(!window.DecemberTargetUI)return;
     $('goalStore').value=name;$('goalDate').value=String(day);$('goalBasis').value='projected';
-    $('goalStore').dispatchEvent(new Event('change'));
+    if(items&&window.DecemberTargetUI.showJoint)window.DecemberTargetUI.showJoint(items);
+    else $('goalStore').dispatchEvent(new Event('change'));
     $('sdRoleGroup').scrollIntoView({block:'start'});
   }
   const filesInput=$('decReportFiles'), publish=$('decPublish'), reload=$('decReload');
@@ -561,7 +574,7 @@
     report=latest;revision=version;
     DecemberStoreBoard.bind(report,rules.manager);
     window.DecemberTargetUI?.bind(report,rules.manager,DecemberStoreBoard.modelKey,p.get('store'));
-    window.DecemberOverviewUI?.bind(report,rules.manager,DecemberStoreBoard.modelKey,openStorePlan);
+    window.DecemberOverviewUI?.bind(report,rules.manager,DecemberStoreBoard.modelKey,openStorePlan,rules.supervisor);
     $('sdReportDate').textContent='已發布｜店點 01-08-03 截至 '+report.asOf+'　／　個人 01-08-04 截至 '+personDate;
     fillSelect($('sdStoreFilter'),[['','全部店點'],...report.stores.map(s=>[s.name,s.name])]);
     if(report.stores.some(s=>s.name===oldScope))$('sdStoreFilter').value=oldScope;

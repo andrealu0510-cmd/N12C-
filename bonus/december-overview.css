@@ -77,3 +77,28 @@
   #sdOverview .nine-top{gap:4px}
   #nineSource{font-size:12px}
 }
+#sdOverview .nine-options{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;justify-content:space-between;margin:6px 0;font-size:15px;font-weight:700}
+#sdOverview .nine-options label{display:inline-flex;align-items:center;gap:5px;color:#184653;white-space:nowrap;line-height:1.4}
+#nineGoal{min-height:36px;padding:4px 6px;color:#0f5143;background:white;border:1px solid #92b8ac;border-radius:7px;font-size:16px;font-weight:700;width:auto}
+#nineFocus{accent-color:#0c6654;width:19px;height:19px;margin:0}
+#nineDistrict:not(:empty){display:grid;gap:2px;color:#155448;background:#e7f6f0;font-size:15px;padding:7px 12px;border-radius:8px;line-height:1.45}
+#nineDistrict span:nth-child(3){color:#075489;font-weight:700}
+#nineDistrict .nine-risk{color:#9c1731}
+#sdOverview #nineBreakdown{margin:5px 0 0}
+#sdOverview #nineBreakdown summary{font-weight:700;color:#155b58;cursor:pointer}
+#nineAnalysis{padding:9px 10px;background:#f5f9fa;font-size:15px}
+#sdOverview #nineAnalysis p{margin:0 0 .5em;color:#254656}
+.nine-levels{display:grid;grid-template-columns:1.1fr 1fr 1.2fr .6fr;font-variant-numeric:tabular-nums;font-size:14px}
+.nine-levels>*{padding:5px 0;border-bottom:1px solid #d1e1de;text-align:right}
+.nine-levels>:nth-child(4n+1){text-align:left}
+.nine-levels>:nth-child(4n){color:#05644b}
+#nineGrid .nine-a57{color:#49646c;white-space:nowrap;font-weight:600}
+#nineGrid .nine-a57.active{color:#075a95;font-weight:800;background:#e4f2ff;border-radius:4px;padding:0 3px}
+@media(max-width:640px){
+  #sdOverview .nine-options{font-size:clamp(12px,3.4vw,15px);gap:4px}
+  #nineGoal{min-height:34px;padding:3px 2px;font-size:14px}
+  #nineDistrict:not(:empty){font-size:clamp(12px,3.55vw,15px);padding:6px 9px;gap:0}
+  #sdOverview #nineBreakdown summary,.nine-levels{font-size:13px}
+  #nineAnalysis{padding:7px 5px;font-size:14px}
+}
+#nineDistrict .nine-buffer{color:#884209;font-size:.95em}

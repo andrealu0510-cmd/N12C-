@@ -24,6 +24,9 @@
 #sdTarget .goal-summary small{font-size:14px;color:#d1e8e5}
 #sdTarget #goalOutcome p{margin-top:7px}
 #sdTarget .goal-totals{color:#143d41;font-weight:700}
+#sdTarget .goal-a57{display:grid;gap:3px;background:#edf5fc;border-left:4px solid #236497;border-radius:7px;color:#193d54;font-size:15px;line-height:1.45;margin:9px 0;padding:9px 12px;text-wrap:pretty}
+#sdTarget .goal-a57 strong{color:#134f7d;font-size:16px}
+#sdTarget .goal-a57 small{font-size:13px;color:#465c6d}
 #sdTarget .goal-first,#sdTarget .goal-good{background:#e7f5ee;color:#105a47;border-radius:9px;padding:12px 15px}
 #sdTarget .goal-first{display:grid;gap:4px;margin:12px 0;overflow-wrap:anywhere}
 #sdTarget .goal-first strong{font-size:18px}
@@ -62,6 +65,7 @@
   #sdTarget .goal-summary span,#sdTarget .goal-summary small{font-size:13px}
   #sdTarget .goal-summary strong{font-size:clamp(17px,5.3vw,23px)}
   #sdTarget .goal-totals{font-size:15px}
+  #sdTarget .goal-a57{font-size:14px;padding:8px 9px}
   #sdTarget .goal-line{grid-template-columns:minmax(0,1fr) auto auto;gap:7px;padding:10px 0;font-size:16px}
   #sdTarget .goal-line button{padding:7px;min-height:44px}
   #sdTarget .goal-line small{font-size:13px}
