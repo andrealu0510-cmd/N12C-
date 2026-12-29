@@ -39,6 +39,7 @@
     const source = doc.createElement('aside'); source.id='currentEditionNotice'; source.className='current-edition-notice';
     source.textContent = matched ? (bundle.channelData.periodCode+'｜'+date.replaceAll('-','/')+' 生效。價格來源：'+bundle.channelData.priceSource+'；採用 '+bundle.channelData.priceMaster+'。') : (date.replaceAll('-','/')+' 價格表；本月促案尚未提供，其他月份優惠已移除。');
     if(matched){const shortcut=doc.createElement('button');shortcut.type='button';shortcut.id='currentGuideShortcut';shortcut.textContent='OP／SMG／CBG 本月速讀';shortcut.style.cssText='margin:7px 0 0 12px;font-size:13px;padding:7px 11px';source.append(shortcut);}
+    if(matched&&bundle.designatedDiscounts?.period===period){const shortcut=doc.createElement('button');shortcut.type='button';shortcut.id='currentDiscountShortcut';shortcut.textContent='5G購機折價';shortcut.style.cssText='margin:7px 0 0 8px;font-size:13px;padding:7px 11px';source.append(shortcut);}
     const workspace=doc.querySelector('.workspace');
     if(!workspace)throw Error('工作台格式不相容。');
     workspace.insertBefore(source,doc.getElementById('ratePanel'));
@@ -53,6 +54,7 @@
     boot.textContent=`(()=>{
       const title=${serial(title)};
       const shortcut=document.getElementById('currentGuideShortcut');if(shortcut)shortcut.onclick=()=>window.activate('current-guide');
+      const discounts=document.getElementById('currentDiscountShortcut');if(discounts)discounts.onclick=()=>window.cayaCurrentPromotions?.openDiscounts();
       function sync(){if(!window.__appReady){if(!window.__appError)setTimeout(sync,100);return;}
         document.querySelector('.topline h1').textContent=title;
         document.title='CAYA｜'+title;
