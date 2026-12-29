@@ -24,6 +24,156 @@
     const pageLabel = nums => (nums || []).length ? '來源：' + (db.source?.filename || '本期簡報') + ' 第 ' + nums.join('、') + ' 頁' : '';
     const todayParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
     const today = [todayParts.year,todayParts.month,todayParts.day].join('-');
+
+    const sourceById=new Map(rows.map(r=>[r.id,r]));
+    const groupMeta=payload.stackGuide?.period===period ? payload.stackGuide.groups : [];
+    const guidePack=JSON.parse(el('promotionData')?.textContent||'{}');
+    const rules=guidePack.rules||[];
+    const names={trade_in:'舊換新',loyalty:'老客戶',homecoming:'回娘家',new_friend:'新朋友',upgrade_or_4g5g:'升轉或4升5',base:'5G 購機',upgrade:'升轉'};
+    function calc(g,rate,months){
+      const promos=g.ids.map(id=>sourceById.get(id));
+      const parts=[],base=g.base.map(id=>designated?.rows.find(d=>d.id===id));
+      if(promos.some(p=>!p)||base.some(p=>!p))return;
+      if(base.length){
+        const vs=base.flatMap(b=>matchingDiscountVariants(b,{rate,months}));
+        if(!vs.length || new Set(vs.map(v=>v.amount)).size!==1)return;
+        parts.push(['base',vs[0].amount]);
+      }
+      for(const p of promos){
+        if(months&&list(p.term_months).length&&!list(p.term_months).includes(months))return;
+        const ts=list(p.monthly_fee_tiers).filter(t=>!rate||((t.min_monthly_fee==null||t.min_monthly_fee<=rate)&&(t.max_monthly_fee==null||t.max_monthly_fee>=rate)));
+        const amount=p.monthly_fee_tiers?.length?Math.max(...ts.map(t=>t.amount)):p.amount;
+        if(!Number.isFinite(amount))return;
+        parts.push([p.category,amount]);
+      }
+      const sum=parts.reduce((a,b)=>a+b[1],0);
+      if(sum>g.ceiling||(!rate&&sum!==g.ceiling))return;
+      const has=k=>parts.some(([key])=>key===k);
+      const subtotal=has('trade_in')&&has('loyalty')?parts.filter(([k])=>k==='trade_in'||k==='loyalty').reduce((s,p)=>s+p[1],0):null;
+      const limits=[has('loyalty')||has('homecoming')||has('new_friend')?'5G CBG 續約':'5G 指定專案',base.length?'999H（含）以上':'',g.flavor?(rate?rate+' 資費':'1399 以上'):'',has('trade_in')?'完成舊換新':'',has('loyalty')?'特維且租期滿 5 年':'',promos[0].channels.filter(c=>promos.every(p=>p.channels.includes(c))).join('／')].filter(Boolean).join(' · ');
+      return {...g,parts,sum,limits,subtotal};
+    }
+    function findStack(id,rate,months){
+      const v=groupMeta.filter(g=>g.ids.includes(id)||g.base.includes(id)).map(g=>calc(g,rate,months)).filter(Boolean);
+      if(new Set(v.map(x=>x.model)).size>1)return null;
+      return v.sort((a,b)=>b.sum-a.sum)[0];
+    }
+    function stackHTML(s,withName=false){
+      if(!s)return '';
+      const pieces=s.parts.map(([k,v])=>'<span class="sq-'+esc(k)+'"><small>'+esc(names[k])+'</small><b>'+money(v)+'</b></span>').join('<i>＋</i>');
+      return '<section class="sq-total">'+(withName?'<h3>'+esc(s.model)+'</h3>':'')+'<div class="sq-sum"><b>最高疊加試算</b><strong>'+money(s.sum)+'</strong></div><div class="sq-parts">'+pieces+'</div><p>'+esc(s.limits)+'</p><p class="sq-codes">屬性 '+esc(s.code)+(s.subtotal?'　舊換新＋老客戶小計 '+money(s.subtotal)+' 已計入':'')+'</p>'+(s.extra?'<p>'+esc(s.extra)+'</p>':'')+'<p class="sq-check">請先核對 FE 資格'+(s.base.length?'、併用及購機價是否已含折價':'及併用條件')+'，勿重複扣價。</p></section>';
+    }
+    const readNum=id=>Number(el(id)?.value)||null;
+    function pairLine(p){
+      const s=findStack(p.id,null,null);
+      if(s?.subtotal && s.base.length){
+        const active=findStack(p.id,readNum('cpRate'),readNum('cpMonths'));
+        return ['舊換新＋老客戶小計 '+money(s.subtotal)+'（'+s.code+'）',active?'含指定購機折價，最高疊加試算 '+money(active.sum):'所選條件未列指定購機折價，不列三項合計。'];
+      }
+      return p.stacking;
+    }
+    function searchable(value){return norm(value).replace(/(\d+)gb?(?=\/|\)|$|電信)/g,'$1').replace(/[()／/]/g,'');}
+    function matchAll(hay,q){const str=searchable(hay);return String(q||'').normalize('NFKC').trim().split(/\s+/).every(v=>str.includes(searchable(v)));}
+    function beginQuick(){
+      const pane=el('pane-quick');
+      const labelMap=guidePack.models||{}, aliases=guidePack.modelAliases||{};
+      const byKey=new Map();
+      function ensure(key,label){
+        if(!byKey.has(key))byKey.set(key,{key,label,items:[],rules:[],search:[label,...(aliases[key]||[])]});
+        return byKey.get(key);
+      }
+      for(const r of rules){
+        const item=ensure(r.model,labelMap[r.model]||r.modelLabel);
+        item.rules.push(r);item.search.push(r.categoryLabel,r.rawLabel,...r.codes,...r.stackCodes);
+      }
+      const pack=window.promoDesk,products=window.colorView.getGroups();
+      for(const group of products){
+        const p=group.products[0];if(!p)continue;
+        const m=pack.engine.classify(p.name,p.sku);
+        const label=p.name.split('_')[0],key=m.key||'sku-'+norm(label);
+        const item=ensure(key,labelMap[key]||label);
+        item.items.push(group);item.search.push(p.brand,p.name,...group.products.map(x=>x.sku));
+      }
+      const quickModel=id=>rules.find(r=>r.originId===id)?.model;
+      for (const g of groupMeta){const key=quickModel(g.ids[0]);if(byKey.has(key))byKey.get(key).search.push(g.model,g.code);}
+      const options=(xs,suffix)=>xs.map(n=>'<option value="'+n+'">'+n+suffix+'</option>').join('');
+      const shortcuts=groupMeta.filter(g=>g.base.length).sort((a,b)=>b.ceiling-a.ceiling);
+      const headline=shortcuts[0];
+      pane.innerHTML='<div class="sq-intro"><h2>快速找優惠</h2><span>'+esc(channels.periodCode)+'　'+dateLabel(firstDay)+' 生效</span></div><div class="sq-controls"><label class="sq-query">機款、料號或屬性碼<input type="search" id="sqQ" autocomplete="off" placeholder="搜尋品牌、機款、容量或屬性碼"></label><label>月租<select id="sqFee"><option value="">全部資費</option>'+options(rates,' 元')+'</select></label><label>約期<select id="sqTerm"><option value="">全部約期</option>'+options(terms,' 月')+'</select></label><button id="sqReset" type="button">清除</button></div><div id="sqFast">'+[999,1399,1599].filter(n=>rates.includes(n)).map(n=>'<button type="button" data-sq-fee="'+n+'">'+n+'</button>').join('')+'<button type="button" id="sqOnly" aria-pressed="false">只看疊加試算</button></div><div class="sq-jumps"><button data-cp-tab="designated-discounts">5G 購機折價</button><button data-cp-tab="current-promos">當月促案</button><button data-cp-tab="current-guide">OP／SMG／CBG</button><button data-cp-tab="matrix">橫向比價</button></div><div id="sqCount" aria-live="polite"></div><div id="sqCards"></div><button type="button" id="sqMore">顯示更多</button>';
+      if(headline){
+        const lead=calc(headline,null,null);
+        if(lead)el('pane-current-guide').querySelector('.cp-notice').insertAdjacentHTML('afterend',stackHTML(lead,true));
+      }
+      let limit=10,only=false;
+      const groupList=Array.from(byKey.values());
+      const condition=(i,rate,months)=>i.rules.filter(r=>pack.engine.resolveAmount(r,{rate,months}).state!=='no');
+      function renderQuick(reset=true){
+        if(reset)limit=10;
+        const q=el('sqQ').value.trim(),rate=readNum('sqFee'),months=readNum('sqTerm');
+        pane.querySelectorAll('[data-sq-fee]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.sqFee===rate)));
+        const hits=[];
+        for(const i of groupList){
+          if(q&&!matchAll(i.search.join(' '),q))continue;
+          const cap=q.normalize('NFKC').match(/(?:^|[^0-9])(?:(\d{1,2})\s*(?:gb?)?\s*\/\s*)?(64|128|256|512|1024)(?:gb?)?(?!\d)/i);
+          const fits=v=>{
+            if(!cap)return true;
+            const specs=Array.from(String(v).matchAll(/(?:(\d{1,2})G?B?\s*\/\s*)?(64|128|256|512|1024)G\b/ig));
+            return !specs.length||specs.some(x=>x[2]===cap[2]&&(!cap[1]||!x[1]||cap[1]===x[1]));
+          };
+          const relevant=condition(i,rate,months).filter(r=>fits((sourceById.get(r.originId)||discountRows.find(d=>d.id===r.originId))?.model));
+          const sets=groupMeta.filter(g=>quickModel(g.ids[0])===i.key&&(!cap||g.ids.every(id=>fits(sourceById.get(id)?.model))&&(!g.base.length||g.base.some(id=>fits(discountRows.find(d=>d.id===id)?.model))))).map(g=>calc(g,rate,months)).filter(Boolean).sort((a,b)=>b.sum-a.sum);
+          const best=sets[0];
+          if(only&&!best)continue;
+          const inStock=i.items.filter(g=>!q||matchAll([i.label,g.products[0].name,...g.products.map(x=>x.sku),g.products[0].brand].join(' '),q));
+          const matches=(inStock.length?inStock:i.items).filter(g=>fits(g.products[0].name));
+          const products=matches.filter(g=>!rate&&!months||window.priceDesk.getData().quoteBySKU.get(g.products[0].sku)?.some(x=>(!rate||rate===x.plan.rate)&&(!months||months===x.plan.months)&&Number.isFinite(x.price)));
+          if((!q&&!relevant.length)||(!relevant.length&&!products.length))continue;
+          hits.push({i,best,sets,relevant,products});
+        }
+        hits.sort((a,b)=>Number(searchable(b.i.label)===searchable(q))-Number(searchable(a.i.label)===searchable(q))||(b.best?.sum||0)-(a.best?.sum||0)||b.relevant.length-a.relevant.length);
+        el('sqCount').textContent=(q?'搜尋結果':'本月優惠')+'　'+hits.length+' 款'+(hits.length?' · 依最高試算排列':'，請調整機款或清除篩選');
+        el('sqCards').innerHTML=hits.slice(0,limit).map(({i,best,sets,relevant,products})=>{
+          const ids=[...new Set(relevant.map(r=>r.originId))];
+          const tags=ids.map(id=>{const r=relevant.find(r=>r.originId===id),p=sourceById.get(id),d=discountRows.find(d=>d.id===id);if(!p&&!d)return '';
+            const values=d?matchingDiscountVariants(d,{rate,months}).map(v=>v.amount):p.monthly_fee_tiers.length?p.monthly_fee_tiers.filter(t=>!rate||((t.min_monthly_fee==null||rate>=t.min_monthly_fee)&&(t.max_monthly_fee==null||rate<=t.max_monthly_fee))).map(t=>t.amount):[p.amount];
+            const nums=[...new Set(values.filter(Number.isFinite))].sort((a,b)=>a-b);
+            return '<button type="button" class="sq-link sq-'+esc(p?.category||'base')+'" data-sq-src="'+esc(id)+'">'+esc(d?d.model:p.category_label+(p.stacking?.some(x=>x.includes('不與其他優惠併用'))?'（限 '+p.model+'・不可併用）':''))+' '+(nums.length?(nums.length>1?'最高 ':'')+money(nums.at(-1)):esc(r.amountLabel))+' ↗</button>';}).join('');
+          return '<article class="sq-result"><h3>'+esc(i.label)+'</h3>'+stackHTML(best)+(sets.length>1?'<details><summary>另一種組合 · '+money(sets[1].sum)+'</summary>'+stackHTML(sets[1])+'</details>':'')+(tags?'<details '+(best?'':'open')+'><summary>各項折價與條件</summary><div class="sq-tags">'+tags+'</div></details>':'')+(products.length?'<details><summary>查購機價 · '+products.length+' 組規格與顏色</summary><div class="sq-price">'+products.map(g=>'<button type="button" data-sq-sku="'+esc(g.products[0].sku)+'">'+esc(g.name||g.products[0].name)+' '+esc([...new Set(g.products.map(p=>p.color).filter(Boolean))].join('／'))+' ↗</button>').join('')+'</div></details>':'<small>目前條件未找到對應購機價</small>')+'</article>';
+        }).join('');
+        el('sqMore').hidden=hits.length<=limit;
+      }
+      el('sqQ').oninput=()=>renderQuick();el('sqFee').onchange=el('sqTerm').onchange=()=>renderQuick();
+      el('sqReset').onclick=()=>{['sqQ','sqFee','sqTerm'].forEach(id=>el(id).value='');only=false;el('sqOnly').setAttribute('aria-pressed','false');renderQuick();};
+      el('sqOnly').onclick=()=>{only=!only;el('sqOnly').setAttribute('aria-pressed',String(only));renderQuick();};
+      el('sqMore').onclick=()=>{limit+=10;renderQuick(false);};
+      pane.addEventListener('click',e=>{
+        const b=e.target.closest('button');if(!b)return;
+        if(b.dataset.sqFee){el('sqFee').value=el('sqFee').value===b.dataset.sqFee?'':b.dataset.sqFee;renderQuick();}
+        if(b.dataset.sqSrc){
+          const id=b.dataset.sqSrc;
+          if(sourceById.has(id))openSource(id);
+          else{const item=discountRows.find(r=>r.id===id);window.cayaCurrentPromotions.openDiscounts(item.model,el('sqFee').value,el('sqTerm').value);el('cpDiscountResults').scrollIntoView({block:'start'});}
+        }
+        if(b.dataset.sqSku){
+          const rate=el('sqFee').value,term=el('sqTerm').value;
+          window.setRates(rate?[rate]:[]);
+          const btn=document.createElement('button');btn.dataset.product=b.dataset.sqSku;btn.hidden=true;document.body.append(btn);btn.click();btn.remove();
+          el('showBlanks').checked=false;el('quoteMonths').value=term;el('quoteMonths').dispatchEvent(new Event('change',{bubbles:true}));window.renderQuotes();el('pane-compare').scrollIntoView({block:'start'});
+        }
+      });
+      renderQuick();
+      const host=el('promoQuoteSummary');
+      if(host){const out=document.createElement('div');host.after(out);
+        new MutationObserver(()=>{
+          out.replaceChildren();const ck=pack.getCheck(),c=ck?.context;
+          if(!c||c.pricePeriod!==period||c.date?.slice(0,7)!==period||c.is4G||c.enterprise||c.selectT||c.cbg==='no'||c.model?.special||(c.quoteSelected&&!c.quoteNumeric))return;
+          const valid=new Set(ck.evals.filter(e=>e.variant==='match'&&e.state!=='blocked').map(e=>e.rule.originId));
+          const best=groupMeta.filter(g=>g.ids.every(id=>valid.has(id))&&(!g.base.length||g.base.some(id=>valid.has(id)))).map(g=>calc(g,c.rate,c.months)).filter(Boolean).sort((a,b)=>b.sum-a.sum)[0];
+          if(best)out.innerHTML=stackHTML(best,true);
+        }).observe(host,{childList:true});
+      }
+    }
+
     const promoCard = p => {
       const status = p.start && today < p.start ? dateLabel(p.start) + ' 生效' : p.end && today > p.end ? '已超過活動期間' : '依資格受理';
       const issue = list(p.source_issue);
@@ -32,7 +182,7 @@
         const label = t.min_monthly_fee != null && t.max_monthly_fee != null && t.min_monthly_fee === t.max_monthly_fee ? t.min_monthly_fee + ' 資費' : t.min_monthly_fee != null && t.max_monthly_fee == null ? t.min_monthly_fee + ' 以上' : t.min_monthly_fee == null && t.max_monthly_fee != null ? t.max_monthly_fee + ' 以下' : [t.min_monthly_fee,t.max_monthly_fee].join('–') + ' 資費';
         return label + '：' + money(t.amount);
       });
-      return '<article class="cp-offer" data-cp-id="' + esc(p.id) + '"><header><span class="cp-tag">' + esc(p.category_label) + '</span><span class="cp-status">' + esc(status) + '</span></header><h3>' + esc(p.model) + '</h3><p class="cp-benefit">' + esc(p.benefit) + '</p><p class="cp-dates">' + dateLabel(p.start) + ' — ' + dateLabel(p.end) + '｜' + esc(p.source_status) + '</p>' + (issue.length ? '<div class="cp-warning"><b>受理前需確認</b><p>' + issue.map(esc).join('<br>') + '</p></div>' : '') + '<dl class="cp-facts">' + cells('適用對象', p.audience) + cells('專案／資費', [p.plan,...tiers].filter(Boolean), '依原專案資格核對') + cells('約期', list(p.term_months).map(n=>n+' 個月'), '原稿未列限定約期；仍須核對專案') + cells('必要條件', p.conditions, '依原專案資格與 FE 核對') + cells('併用／互斥', p.stacking, '未明列可併用，不自行相加') + (list(p.exclusions).length ? cells('排除',p.exclusions) : '') + '</dl><details class="cp-more"><summary>屬性代碼、通路與來源</summary><p><b>通路：</b>' + esc(list(p.channels).join('／') || '原稿未列') + '</p><p><b>屬性：</b><br>' + (list(p.codes).map(esc).join('<br>') || '原稿未列') + '</p>' + (list(p.stacking_codes).length ? '<p><b>組合屬性：</b><br>' + list(p.stacking_codes).map(esc).join('<br>') + '</p>' : '') + (list(p.notes).length ? '<p>' + list(p.notes).map(esc).join('<br>') + '</p>' : '') + '<p class="cp-source">' + esc(sourceLabel(p)) + '</p><button type="button" data-cp-source="' + esc(p.id) + '">對照來源文字</button></details></article>';
+      return '<article class="cp-offer" data-cp-id="' + esc(p.id) + '"><header><span class="cp-tag">' + esc(p.category_label) + '</span><span class="cp-status">' + esc(status) + '</span></header><h3>' + esc(p.model) + '</h3><p class="cp-benefit">' + esc(p.category_label)+'單項 · '+esc(p.benefit) + '</p>'+stackHTML(findStack(p.id,readNum('cpRate'),readNum('cpMonths')))+'<p class="cp-dates">' + dateLabel(p.start) + ' — ' + dateLabel(p.end) + '｜' + esc(p.source_status) + '</p>' + (issue.length ? '<div class="cp-warning"><b>受理前需確認</b><p>' + issue.map(esc).join('<br>') + '</p></div>' : '') + '<dl class="cp-facts">' + cells('適用對象', p.audience) + cells('專案／資費', [p.plan,...tiers].filter(Boolean), '依原專案資格核對') + cells('約期', list(p.term_months).map(n=>n+' 個月'), '原稿未列限定約期；仍須核對專案') + cells('必要條件', p.conditions, '依原專案資格與 FE 核對') + cells('併用／互斥', pairLine(p), '未明列可併用，不自行相加') + (list(p.exclusions).length ? cells('排除',p.exclusions) : '') + '</dl><details class="cp-more"><summary>屬性代碼、通路與來源</summary><p><b>通路：</b>' + esc(list(p.channels).join('／') || '原稿未列') + '</p><p><b>屬性：</b><br>' + (list(p.codes).map(esc).join('<br>') || '原稿未列') + '</p>' + (list(p.stacking_codes).length ? '<p><b>組合屬性：</b><br>' + list(p.stacking_codes).map(esc).join('<br>') + '</p>' : '') + (list(p.notes).length ? '<p>' + list(p.notes).map(esc).join('<br>') + '</p>' : '') + '<p class="cp-source">' + esc(sourceLabel(p)) + '</p><button type="button" data-cp-source="' + esc(p.id) + '">對照來源文字</button></details></article>';
     };
     let page = 0;
     function filtered() {
@@ -115,7 +265,7 @@
     function discountCard(row, selected) {
       const matched=matchingDiscountVariants(row,selected);
       const selection=(selected.rate!=null||selected.months!=null) ? '<div class="cp-discount-selected"><b>符合所選條件的折價</b>'+[...new Set(matched.map(v=>discountVariantText(v,selected)))].map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>' : '';
-      return '<article class="cp-offer cp-discount-card" data-cp-discount-id="'+esc(row.id)+'"><header><span class="cp-tag">'+esc(row.brand)+'</span>'+(row.badge?'<span class="cp-status">'+esc(row.badge)+'</span>':'')+'</header><h3>'+esc(row.model)+'</h3><dl class="cp-discount-amounts">'+discountColumns.map(c=>'<div><dt>'+esc(c.label)+'</dt><dd>'+esc(row[c.key]||'原圖未列')+'</dd></div>').join('')+'</dl>'+selection+(list(row.notes).length?'<div class="cp-warning">'+list(row.notes).map(esc).join('<br>')+'</div>':'')+'<div class="cp-actions"><button type="button" data-cp-discount-lookup="'+esc(row.id)+'">查此機款購機價</button><button type="button" data-cp-discount-source>對照原始附圖</button></div></article>';
+      return '<article class="cp-offer cp-discount-card" data-cp-discount-id="'+esc(row.id)+'"><header><span class="cp-tag">'+esc(row.brand)+'</span>'+(row.badge?'<span class="cp-status">'+esc(row.badge)+'</span>':'')+'</header><h3>'+esc(row.model)+'</h3>'+stackHTML(findStack(row.id,selected.rate,selected.months))+'<dl class="cp-discount-amounts">'+discountColumns.map(c=>'<div><dt>'+esc(c.label)+'</dt><dd>'+esc(row[c.key]||'原圖未列')+'</dd></div>').join('')+'</dl>'+selection+(list(row.notes).length?'<div class="cp-warning">'+list(row.notes).map(esc).join('<br>')+'</div>':'')+'<div class="cp-actions"><button type="button" data-cp-discount-lookup="'+esc(row.id)+'">查此機款購機價</button><button type="button" data-cp-discount-source>對照原始附圖</button></div></article>';
     }
     function renderDiscounts() {
       if(!designated)return;
@@ -179,8 +329,8 @@
     el('cpOpQuery').oninput=()=>renderOp(true);['cpOpCategory','cpOpBundle'].forEach(id=>el(id).onchange=()=>renderOp(true));
     el('cpOpPrev').onclick=()=>{opPage--;renderOp();};el('cpOpNext').onclick=()=>{opPage++;renderOp();};
     const previous=window.activate;
-    window.activate=function(tab){if(tab==='promos'||tab==='november')tab='current-promos';if(tab==='channel-guide')tab='current-guide';if(['current-guide','current-promos','designated-discounts'].includes(tab)){document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active',p.id==='pane-'+tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));el('ratePanel').hidden=true;return;}return previous(tab);};
-    el('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&['current-guide','current-promos','designated-discounts','promos','november','channel-guide'].includes(b.dataset.tab)){e.preventDefault();e.stopImmediatePropagation();go(b.dataset.tab);}},true);
+    window.activate=function(tab){if(tab==='promos'||tab==='november')tab='current-promos';if(tab==='channel-guide')tab='current-guide';if(['quick','current-guide','current-promos','designated-discounts'].includes(tab)){document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active',p.id==='pane-'+tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));el('ratePanel').hidden=true;return;}return previous(tab);};
+    el('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b&&['quick','current-guide','current-promos','designated-discounts','promos','november','channel-guide'].includes(b.dataset.tab)){e.preventDefault();e.stopImmediatePropagation();go(b.dataset.tab);}},true);
     document.addEventListener('click',e=>{
       const discountSource=e.target.closest('[data-cp-discount-source]');if(discountSource){openDiscountImage();return;}
       const discountLookup=e.target.closest('[data-cp-discount-lookup]');if(discountLookup){const item=discountRows.find(p=>p.id===discountLookup.dataset.cpDiscountLookup);if(item)lookup(item.lookupQuery||item.lookupName||item.model);return;}
@@ -192,6 +342,21 @@
       const opSource=e.target.closest('[data-cp-op-source]');if(opSource){const item=opItems.find(p=>p.sku===opSource.dataset.cpOpSource);if(item)openSheet(item.source.sheet,item.source.cell);}
     });
     renderRules();renderOp();
+    let started=false;
+    const oldActivate=window.activate;
+    window.activate=function(tab){
+      const result=oldActivate(tab);
+      const selectedTab=document.querySelector('#nav button.active');
+      if(selectedTab&&innerWidth<=760) el('nav').scrollLeft=selectedTab.offsetLeft>el('nav').clientWidth-80?selectedTab.offsetLeft-65:0;
+      if(started&&['quick','current-guide','current-promos','designated-discounts','search','matrix','compare'].includes(tab))window.scrollTo(0,0);
+      return result;
+    };
+    const bootQuick=()=>{
+      if(window.__appError)return;
+      if(!window.__appReady||!window.matrixDesk?.getView()){setTimeout(bootQuick,80);return;}
+      beginQuick();started=true;window.activate('quick');
+    };
+    bootQuick();
     window.cayaCurrentPromotions={period,rows:()=>rows.slice(),filter:filtered,openSource,open:()=>go('current-promos'),openFiltered:(query='',category='')=>{el('cpQuery').value=query;el('cpCategory').value=category;el('cpRate').value='';el('cpMonths').value='';renderRules(true);go('current-promos');},lookup,copyText,discounts:()=>discountRows.slice(),filterDiscounts:()=>designated?filteredDiscounts():[],openDiscountSource:openDiscountImage,openDiscounts:(query='',rate='',months='')=>{if(!designated)return;el('cpDiscountQuery').value=query;el('cpDiscountBrand').value='';el('cpDiscountRate').value=String(rate??'');el('cpDiscountMonths').value=String(months??'');renderDiscounts();go('designated-discounts');}};
   }
   const style=`
@@ -201,6 +366,42 @@
 @media(max-width:1100px){.cp-channel-grid{grid-template-columns:1fr}.cp-rule-filters{grid-template-columns:2fr 1fr 1fr 1fr}.cp-rule-filters>button{grid-column:4}.cp-op-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-channel{padding:18px}.cp-channel-grid .cp-channel p{font-size:14px}}
 @media(max-width:650px){.cp-hero{padding:20px;display:block}.cp-hero h2{font-size:23px}.cp-hero button{margin-top:13px;font-size:13px}.cp-offers,.cp-op-grid{grid-template-columns:1fr}.cp-filters,.cp-rule-filters{grid-template-columns:1fr 1fr;gap:9px;padding:12px}.cp-filters label:first-child{grid-column:1/-1}.cp-rule-filters>button{grid-column:auto}.cp-note-grid article{padding:15px;gap:10px}.cp-note-grid h3{font-size:16px}.cp-note-grid p{font-size:14px}.cp-order{font-size:18px}.cp-section-head h2{font-size:19px}.cp-channel-grid{gap:11px}.cp-field{grid-template-columns:72px 1fr;gap:8px}.cp-benefit{font-size:17px}.cp-offer{padding:16px}.cp-offer h3{font-size:18px}.cp-channel small{font-size:10px}.cp-dialog{padding:18px}.cp-dialog .cp-section-head{top:-18px}}
 @media(max-width:650px){.cp-discount-entry{display:block;padding:16px}.cp-discount-entry button{margin-top:12px}.cp-discount-summary{grid-template-columns:1fr 1fr;gap:10px}.cp-discount-summary p:last-child{grid-column:1/-1}.cp-discount-amounts{gap:8px}.cp-discount-amounts>div{padding:10px}.cp-discount-amounts dd{font-size:16px}.cp-image-dialog{padding:14px}.cp-image-dialog .cp-section-head{top:-14px}}
+
+.sq-total{background:#fff7f5;border:1px solid #f2d4ca;border-radius:14px;padding:14px 16px;margin:12px 0;color:#303f42;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.sq-total .sq-sum{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:3px;color:#ab1832;font-size:15px}
+.sq-sum strong{font:900 clamp(28px,3vw,36px)/1.2 system-ui;letter-spacing:-1px;font-variant-numeric:tabular-nums;color:#b41130}
+.sq-parts{display:flex;align-items:center;gap:4px;margin:12px 0;flex-wrap:wrap}.sq-parts span{flex:1;min-width:64px;text-align:center;border-radius:9px;padding:8px 2px;line-height:1.4}
+.sq-parts i{font:700 13px system-ui;color:#6f6660}.sq-parts small{display:block;font-size:12px;color:inherit;font-weight:650}.sq-parts b{font:800 clamp(16px,1.5vw,19px) system-ui;white-space:nowrap;color:inherit}
+.sq-base,.sq-tags .sq-base{background:#e2edff;color:#144985}.sq-trade_in,.sq-tags .sq-trade_in{background:#d9f4e8;color:#05604c}.sq-loyalty,.sq-tags .sq-loyalty{background:#eee5ff;color:#663399}.sq-homecoming,.sq-new_friend,.sq-tags .sq-homecoming,.sq-tags .sq-new_friend{background:#ffebc9;color:#814300}.sq-upgrade_or_4g5g,.sq-tags .sq-upgrade_or_4g5g{background:#e4ebff;color:#394786}
+.sq-total p{margin:4px 0;font-size:14px}.sq-total .sq-check{font-size:13px;color:#764833}.sq-total .sq-codes{font-weight:700}
+.sq-intro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:14px}.sq-intro h2{font-size:26px;margin:0}.sq-intro span,#sqCount{font-size:14px;color:#365d55}
+.sq-controls{display:grid;grid-template-columns:minmax(160px,2fr) 1fr 1fr auto;gap:10px;align-items:end}.sq-controls label{display:grid;gap:4px;font:650 14px system-ui;min-width:0}
+.sq-controls input,.sq-controls select{font:500 16px system-ui;color:#173d37;min-width:0;width:100%;background:#fff;padding:0 10px;height:46px;border:1px solid #90ada7;border-radius:10px}
+#pane-quick button{min-height:44px;font-size:15px;padding:8px 12px;line-height:1.45}
+#sqFast,.sq-jumps,.sq-tags,.sq-price{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.sq-jumps button,#sqFast button[aria-pressed=true]{background:#105b52;color:white;border:1px solid #105b52}
+#sqCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:15px;margin:10px 0 40px}
+.sq-result{min-width:0;background:#fff;padding:18px;border:1px solid #d0e0db;border-radius:16px;overflow-wrap:anywhere}
+.sq-result h3,.sq-total h3{margin:0;font-size:21px;line-height:1.3;color:#113f3a}
+.sq-result details{border-top:1px solid #dfebe7}.sq-result summary{padding:12px 0;font-size:15px;color:#105b52;font-weight:700;cursor:pointer}.sq-price button{width:100%;text-align:left;white-space:normal}
+#sqMore{display:block;margin:0 auto 80px}#sqMore[hidden]{display:none}
+#nav button[hidden]{display:none!important}
+body:has(#pane-quick.active) .workspace>:is(.topline,#fileVersionBar,#datasetStats,#currentEditionNotice,#compactSettingsToggle){display:none!important}
+.sidebar{overflow-y:auto}#nav button[data-tab="quick"]{font-weight:800}
+.cp-offer .cp-benefit{font-weight:800;color:#144985}.cp-offer .cp-field dd{overflow-wrap:anywhere}
+@media(max-width:1000px){#sqCards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+body #cayaLaunch{width:46px;min-height:46px;padding:0;justify-content:center;border-radius:50%}body #cayaLaunch span{display:none}body #cayaLaunch img{width:40px;height:42px}
+body .sidebar{position:sticky;top:0;z-index:29;padding:6px 8px;background:#fff;border-bottom:1px solid #cdded8}
+body .sidebar .brand,body .sidebar .sidebarfoot{display:none}body .sidebar #nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:0;gap:4px}body .sidebar #nav button{min-height:42px;font-size:14px;padding:6px 10px;flex:0 0 auto;color:#174a43;background:#f0f6f3}body .sidebar #nav button.active{background:#10564b;color:white}
+body .workspace{padding:12px 10px 72px;min-width:0}.sq-intro h2{font-size:20px}.sq-intro span{font-size:12px}.sq-intro{margin:0 0 10px}
+.sq-controls{grid-template-columns:1fr 1fr auto;gap:8px}.sq-query{grid-column:1/-1}.sq-controls label{font-size:13px}.sq-controls select,.sq-controls input{padding:0 8px}
+.sq-jumps{display:grid;grid-template-columns:1fr 1fr;gap:6px}#pane-quick .sq-jumps button,#pane-quick #sqFast button{font-size:14px;padding:7px 8px}
+#sqFast{gap:5px;justify-content:space-between}#sqFast button{flex:auto}.sq-result{padding:13px}.sq-total{padding:10px;margin:9px 0}.sq-parts{gap:2px}.sq-parts i{font-size:11px}.sq-parts small{font-size:11px}.sq-total p{font-size:13px}.sq-result h3{font-size:19px}.sq-total .sq-sum{font-size:14px}
+#pane-current-promos .cp-offer,#pane-designated-discounts .cp-offer{padding:12px}
+.cp-filters input,.cp-filters select{font-size:16px}.cp-filters button,.cp-actions button,.cp-entry button{min-height:44px}
+body .pane,body .cp-offer,body .sq-result,body #cpDiscountResults{scroll-margin-top:66px}#pane-quick{padding-bottom:54px}
+}
+
 @media print{.cp-filters,.cp-pager,.cp-actions,.cp-hero button,.cp-more button,.cp-discount-entry button{display:none!important}.cp-hero{background:#fff;color:#173e3b;border:1px solid #173e3b}.cp-hero h2{color:#173e3b}.cp-channel-grid{grid-template-columns:repeat(3,1fr)}.cp-offer{break-inside:avoid}.cp-offers{grid-template-columns:1fr 1fr}}
 `;
   window.cayaApplyCurrentPromotions = function(doc, bundle) {
@@ -218,10 +419,16 @@
     const old=nav.querySelector('[data-tab="promos"]');if(old)old.hidden=true;
     for(const [tab,title] of [['current-guide','OP／SMG／CBG 速讀'],['current-promos',Number(p.period.slice(5))+' 月促案'],...(designated?[['designated-discounts','5G購機折價']]:[])]) {
       const button=doc.createElement('button');button.type='button';button.dataset.tab=tab;button.textContent=title;nav.append(button);
-      const pane=doc.createElement('section');pane.id='pane-'+tab;pane.className='pane';workspace.append(pane);
+      const pane=doc.createElement('section');pane.id='pane-'+tab;pane.className='pane';workspace.insertBefore(pane,workspace.querySelector(":scope > footer"));
     }
+    const foot=workspace.querySelector('footer');
+    if(foot)foot.textContent='內部工作工具｜限同仁使用。價格與優惠依原專案及 FE 核對，實際庫存請洽門市。';
+    const info=workspace.querySelector('.mx-only-info');
+    if(info)info.textContent='本期價格與促案已載入。機型、金額、期間與屬性請依原始來源及 FE 核對。';
+    const quick=doc.createElement('button');quick.type='button';quick.dataset.tab='quick';quick.textContent='快速找優惠';nav.prepend(quick);
+    const pane=doc.createElement('section');pane.id='pane-quick';pane.className='pane';workspace.insertBefore(pane,workspace.querySelector(":scope > footer"));
     const css=doc.createElement('style');css.id='currentPromotionsStyle';css.textContent=style;doc.head.append(css);
-    const boot=doc.createElement('script');boot.id='currentPromotionsRuntime';boot.textContent='('+runtime.toString()+')('+serial({currentPromotions:p,channelData:bundle.channelData||{},designatedDiscounts:designated})+');';doc.body.append(boot);
+    const boot=doc.createElement('script');boot.id='currentPromotionsRuntime';boot.textContent='('+runtime.toString()+')('+serial({currentPromotions:p,channelData:bundle.channelData||{},designatedDiscounts:designated,stackGuide:bundle.stackGuide||null})+');';doc.body.append(boot);
     doc.documentElement.dataset.cayaCurrentPeriod=p.period;
     return doc;
   };
