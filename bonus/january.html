@@ -77,7 +77,7 @@
 .dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
 #decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
-</style><link rel="stylesheet" href="december-target.css?v=1223-1"><link rel="stylesheet" href="december-overview.css?v=1223-1"><link rel="stylesheet" href="january.css?v=2701-1"></head><body>
+</style><link rel="stylesheet" href="december-target.css?v=1223-1"><link rel="stylesheet" href="december-overview.css?v=1223-1"><link rel="stylesheet" href="january.css?v=2701-2"></head><body>
 <header><a href="../portal/">工作窗口</a><b>北一二C｜台獎工作台</b><a href="november.html?period=2026-12&amp;admin=1">12 月台獎</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login">
@@ -118,6 +118,15 @@
 </section>
 <section id="janRules" hidden>
 <div class="jrow"><h2>手機獎金級距</h2><span>第 8–17 頁　·　新臺幣</span></div>
+<details id="janGuide">
+<summary>1 月主攻建議｜店長與督導一起追</summary>
+<p>以店長 100% 級距的金額由高到低排序。假設所選機款組在店點與督導區都各達 100%，其餘組、空機與另案獎金均不計。這是月初規劃範例，實際派工請看九店追分總覽。</p>
+<div id="guideChoices" class="jrow"><label>試算範圍<select id="guideN"><option value="6">前 6 組</option><option value="7">前 7 組</option><option value="8" selected>前 8 組</option><option value="9">前 9 組</option></select></label>
+<div id="guideTotals" aria-live="polite"></div></div>
+<div id="guideTable" class="tablewrap" tabindex="0" aria-label="主攻組別與兩職級的獎金"></div>
+<p id="guideTip"></p>
+<p>店長為單店加權前原始獎金，共店另折半。督導依全區達成率獨立計算，假設進入前 80%，採最低權重 0.9 並捨去小數。未入榜時，手機排名獎金為 0 元。</p>
+</details>
 <div id="ruleRoles" class="jrow"><label>職級<select id="ruleRole"><option value="manager">店長</option><option value="sales">數位科技顧問</option><option value="supervisor">督導</option><option value="director">區主管</option></select></label><label>機款分類<select id="ruleCategory"><option value="sd">重點 SD（21）</option><option value="高SD">高 SD（12）</option><option value="中SD">中 SD（7）</option><option value="穿戴">穿戴（2）</option><option value="非KPI">非 KPI（28）</option><option value="all">全部（49）</option></select></label>
 <label class="jwide">搜尋全部機款<input type="search" id="ruleSearch" placeholder="A57、Reno17、S26…" autocomplete="off"></label></div>
 <p id="ruleExplain"></p>
@@ -261,4 +270,4 @@
 </div>
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
-<script src="parser.js?v=1206-1"></script><script src="january.js?v=2701-1"></script></body></html>
+<script src="parser.js?v=1206-1"></script><script src="january.js?v=2701-2"></script></body></html>

@@ -99,3 +99,26 @@ header button{padding:6px 10px}
 #sdWorkspace.nine-open .jan-head::after{content:'簽核中';position:absolute;right:105px;top:15px;color:#ffdfa0;font-size:.875rem}
 }
 @media(max-width:374px){header a:first-child{display:none}#sdWorkspace.nine-open .jan-head::after{display:none}#sdWorkspace #sdRoleGroup button{font-size:.875rem}#uploadToggle{top:9px}}
+.login .password button{white-space:nowrap;flex:none;min-width:4.3rem}
+.login .password input{width:auto;flex:1 1 0;min-width:0}
+#janRules #janGuide{background:#edf7f4;padding:12px 16px;border:1px solid #c2e4d8;border-radius:10px;margin:12px 0 18px}
+#guideChoices{margin-top:15px}
+#guideChoices label{flex:0 1 150px}
+#guideTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex:1 1 335px}
+#guideTotals div{font-size:.92rem;font-weight:550;color:#31545b}
+#guideTotals strong{display:block;font-size:1.35rem;color:#104b42;font-variant-numeric:tabular-nums}
+#guideTable{background:white;margin:12px 0}
+#guideTable table{min-width:0;white-space:normal;width:100%;font-size:1rem;border-collapse:collapse}
+#guideTable th{color:#173e45;text-align:right}
+#guideTable th:first-child{text-align:left;overflow-wrap:anywhere;white-space:normal;line-height:1.4}
+#guideTable tbody td{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;color:#0c554b}
+#guideTip{font-weight:700;color:#104b42}
+@media(max-width:620px){
+#janRules #janGuide{padding:10px}
+#janRules #janGuide summary{font-size:1rem}
+#guideTotals{gap:5px}
+#guideTotals div{font-size:.875rem}
+#guideTotals strong{font-size:1.08rem}
+#guideTable :is(th,td){padding:8px 5px;font-size:.9rem}
+#guideTable th:first-child{min-width:0;width:53%}
+}

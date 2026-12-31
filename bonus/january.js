@@ -1542,7 +1542,7 @@ const JanuaryImport = (() => {
   function reset(msg=''){
     attempt++;token=null;rules=null;report=null;revision=null;cancelImport();
     aux=[];
-    for(const id of ['ruleTable','ruleExplain','ruleCount','rankRule','rankResult','testResult','testModel','auxList','auxCount','janNote','janWaitShops'])$(id).replaceChildren();
+    for(const id of ['guideTotals','guideTable','guideTip','ruleTable','ruleExplain','ruleCount','rankRule','rankResult','testResult','testModel','auxList','auxCount','janNote','janWaitShops'])$(id).replaceChildren();
     for(const id of ['testActual','testPersonal','testTarget','testDevice','rankBase','rankTotal','rankPlace','rankMoto','auxSearch','ruleSearch'])$(id).value='';
     $('rankHalf').checked=false;
     toggleUpload(false);
@@ -1812,8 +1812,28 @@ const JanuaryImport = (() => {
     const subtotal=Number(base)*factor/half;
     out.textContent=(idx<0?'排名未入獎':'第 '+(idx+1)+' 級 × '+factor)+(half===2?'，共店折半':'')+'。手機競賽 '+money(subtotal)+' ＋ moto 另案 '+money(moto)+' ＝ 試算 '+money(subtotal+moto)+'。';
   }
+  function renderGuide(){
+    if(!rules)return;
+    const n=Number($('guideN').value)||8;
+    const sr=new Map(rules.supervisor.rows.map(r=>[r.key,r.amounts[2]]));
+    const order=rules.manager.rows.slice().sort((a,b)=>b.amounts[2]-a.amounts[2]);
+    const selected=order.slice(0,n),next=order[n];
+    const store=selected.reduce((v,r)=>v+r.amounts[2],0);
+    const district=selected.reduce((v,r)=>v+sr.get(r.key),0);
+    const floor=Math.floor(district*9/10);
+    $('guideTotals').replaceChildren(...[['店長原始',store],['督導原始',district],['督導 × 0.9',floor]].map(([key,value])=>{
+      const box=el('div',key);box.append(el('strong',money(value)));return box;
+    }));
+    $('guideTable').replaceChildren(makeTable(['主攻機款組','店長','督導'],selected.map(r=>[r.name,money(r.amounts[2]),money(sr.get(r.key))])));
+    const storeGap=store>9000?11000-store:9000-store;
+    const gap=(g)=>g>0?'還差 '+money(g):'已達標';
+    $('guideTip').textContent='店長追 '+money(store>9000?11000:9000)+' '+gap(storeGap)+'，督導折算追 $10,000 '+gap(10000-floor)+'。'+
+      (n<9?'若再加上 '+next.name+' 達 100%，店長原始可達 '+money(store+next.amounts[2])+'，督導折算可達 '+money(Math.floor((district+sr.get(next.key))*9/10))+'。':'請依各店目標及每組跨級差額調整主攻順序。');
+  }
+  $('guideN').onchange=renderGuide;
   function renderRules(){
     if(!rules)return;
+    renderGuide();
     const role=$('ruleRole').value,d=currentRule(),query=cleanText($('ruleSearch').value),cat=$('ruleCategory').value;
     const rows=allRows(d),shown=rows.filter(x=>query?cleanText(x.name+' '+x.key).includes(query):cat==='all'||(cat==='sd'?x.category!=='非KPI':x.category===cat));
     const unit=isSales()?'元／門':'元／組';
