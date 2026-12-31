@@ -1450,8 +1450,8 @@ const JanuaryImport = (() => {
       if(groups[n].excluded)continue;
       const {key,col}=groups[n],end=groups[n+1]?.col??Math.min(...Object.values(summary)),head=labels.slice(col,end).map(v=>clean(cell(v)));
       const positions=['實際數',kind==='personal'?'店目標數':'目標數',kind==='personal'?'店推估達成率':'推估達成率'].map(h=>head.indexOf(h)===head.lastIndexOf(h)?head.indexOf(h):-1);
-      if(positions.includes(-1)||keys.has(key))throw Error(key+' 欄位重複或缺少實際數、目標、推估達成率。');
-      keys.set(key,positions.map(i=>i+col));
+      if(positions[0]===-1||head.filter(v=>v===(kind==='personal'?'店目標數':'目標數')).length>1||head.filter(v=>v===(kind==='personal'?'店推估達成率':'推估達成率')).length>1||keys.has(key))throw Error(key+' 欄位重複或缺少實際數、目標、推估達成率。');
+      keys.set(key,positions.map(i=>i<0?-1:i+col));
     }
     const byType=type=>models.map(m=>{
       const cols=keys.get(type+'|'+model(m));
@@ -1463,7 +1463,11 @@ const JanuaryImport = (() => {
     return {first:groups[0].col,line,device,summary};
   }
   function record(row,cols,label) {
-    const metrics=type=>cols[type].map(idx=>idx.map((c,j)=>numeric(row[c],j===2?'rate':'count',label)));
+    const metrics=type=>cols[type].map(idx=>idx.map((c,j)=>{
+      const v=c<0?null:row[c],cache=v?.formula?v.cached:v;
+      if(j>0&&(cache==null||cache===''||['#DIV/0!','#N/A'].includes(cache)))return null;
+      return numeric(v,j===2?'rate':'count',label);
+    }));
     const s=cols.summary,award=clean(cell(row[s.award])).toUpperCase();
     if(award&&!['Y','N'].includes(award))throw Error(label+' 的領獎欄無法辨識。');
     return {actualBonus:numeric(row[s.actualBonus],'money',label),projectedBonus:numeric(row[s.projectedBonus],'money',label),
@@ -1530,7 +1534,7 @@ const JanuaryImport = (() => {
   const cash=new Intl.NumberFormat('zh-TW');
   const roleButtons={manager:$('sdManager'),supervisor:$('sdSupervisor'),sales:$('sdSales')};
   const firstRole={people:'sales',supervisor:'supervisor',manager:'manager'}[p.get('view')];
-  let activePanel=['plan','overview','rules','other'].includes(p.get('view'))?p.get('view'):firstRole?'regular':'auto';
+  let activePanel=['plan','overview','rules','other','wan'].includes(p.get('view'))?p.get('view'):firstRole?'regular':'auto';
   let token=null, rules=null, report=null, attempt=0, selectedRole=names.includes(firstRole)?firstRole:'manager';
   async function get(path,body){
     const headers={...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
@@ -1541,7 +1545,7 @@ const JanuaryImport = (() => {
   }
   function reset(msg=''){
     attempt++;token=null;rules=null;report=null;revision=null;cancelImport();
-    aux=[];
+    aux=[];wan.clear();
     for(const id of ['guideTotals','guideTable','guideTip','ruleTable','ruleExplain','ruleCount','rankRule','rankResult','testResult','testModel','auxList','auxCount','janNote','janWaitShops'])$(id).replaceChildren();
     for(const id of ['testActual','testPersonal','testTarget','testDevice','rankBase','rankTotal','rankPlace','rankMoto','auxSearch','ruleSearch'])$(id).value='';
     $('rankHalf').checked=false;
@@ -1895,9 +1899,249 @@ const JanuaryImport = (() => {
   $('sdOtherButton').onclick=()=>showPanel('other');
   document.querySelector('.nine-upload').onclick=()=>toggleUpload(true);
 
+  // Monthly planning is separate from the two official reports. Never mix December sales into a January report.
+  const wan=(()=>{
+    const keys=['Pixel11Pro/11ProXL/11ProFold/10a','V80/V80Lite','Reno17F','A6x/A7Pro','A57','X10/Reno17','S26256G'];
+    const short=['Pixel','V80','17F','A6x','A57','R17','S26'];
+    const titles=['Pixel 10a／11 Pro 系列','V80／V80 Lite','Reno17 F','A6x／A7 Pro','Galaxy A57','Find X10／Reno17','S26 256G'];
+    const origin={'A57':'12 月三星合併組','X10/Reno17':'12 月 Find X10','Reno17F':'12 月 Reno16 F'};
+    const label={manager:'店長',sales:'同仁',supervisor:'督導'};
+    const programs={
+      manager:[[100,100,100,100,100,100,50],[200,200,120,120,120,120,120]],
+      sales:[[3,2,1,0,1,3,2],[6,2,1,0,1,6,2]],
+      supervisor:[[100,100,100,100,100,100,100],[100,100,100,100,120,100,100]]
+    };
+    const tabs={manager:'wanManager',sales:'wanSales',supervisor:'wanSupervisor'};
+    const abbr=n=>({'台北新站前':'站前','台北忠孝東':'忠孝','台北天母':'天母','台北公館':'公館','台北東區':'東區','士林夜市':'夜市','天母德行東':'德東','台北後山埤':'後山','台北南京東':'南東'}[n]||n);
+    const num=x=>Number.isSafeInteger(x)&&x>=0, positive=x=>num(x)&&x>0;
+    const node=(t,x,c)=>{const a=el(t,x);if(c)a.className=c;return a};
+    const select=(id,list,value)=>{fillSelect($(id),list);if(list.some(a=>a[0]===value))$(id).value=value;};
+    const sum=xs=>xs.every(Number.isFinite)?xs.reduce((a,b)=>a+b,0):null;
+    const cash2=x=>Number.isInteger(x)?money(x):'$'+x.toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const registered=()=>report.personalAsOf&&report.asOf===report.personalAsOf;
+    const dayLabel=d=>d?'1/'+Number(d.slice(-2)):'待上傳';
+    const plan=(v,q)=>positive(v)?Math.ceil(v*q/100):null;
+    const yn=r=>['Y','N'].includes(r?.award)?r.award:'—';
+    const price=(rule,sold,goal,who)=>{
+      if(!positive(goal)||!num(sold))return null;
+      const n=(who==='supervisor'?[80,90,100,120,200]:[50,80,100,120,200]).filter(p=>sold*100>=goal*p).length;
+      return n?rule.amounts[n-1]:0;
+    };
+    const brief=(r,f)=>Number.isFinite(r?.projectedBonus)?'日報推估 '+money(r.projectedBonus)+' · 領獎 '+yn(r)+' · '+(r.projectedBonus*f>=10000?'金額已達':'差 '+money(Math.ceil(10000/f)-r.projectedBonus))+'（原始）':'推估獎金待日報 · 領獎 '+yn(r);
+    let role='manager', share=null, generation=0;
+    function source(store,k,regional=false,person=null){
+      const i=report.models.indexOf(k), old=report.goalPreset, idx=old?.keys?.indexOf(k)??-1;
+      const original=regional?old?.region:old?.stores?.find(s=>s.name===store?.name)?.goals;
+      const daily=report.asOf?store?.line?.[i]?.[1]:null;
+      const linked=registered()?person?.line?.[i]?.[1]:null;
+      const fallback=original?.[idx],tmp=positive(fallback);
+      if(positive(daily))return {goal:daily,tag:'1 月店點檔',jan:true,conflict:positive(linked)&&daily!==linked};
+      if(positive(linked))return {goal:linked,tag:'1 月個人檔',jan:true};
+      return {goal:tmp?fallback:null,tag:tmp?(origin[k]||'12 月同組'):'待目標',jan:false};
+    }
+    function scenario(who,store,b,person=null){
+      const regional=who==='supervisor',personal=who==='sales',schedule=rules[who],rec=personal?person:store;
+      const date=personal?report.personalAsOf:report.asOf, live=!!date&&!!rec;
+      const half=who==='manager'&&$('wanHalf').checked;
+      const multiplier=(b?schedule.weights[3]/100:1)/(half?2:1);
+      const items=keys.map((k,i)=>{
+        const {goal,tag,jan,conflict}=source(store,k,regional,person),ix=report.models.indexOf(k);
+        const quota=programs[who][Number(b)][i],n=personal?quota:plan(goal,quota);
+        const rule=schedule.rows.find(r=>r.key===k),sold=live&&num(rec.line?.[ix]?.[0])?rec.line[ix][0]:null;
+        const need=num(sold)&&num(n)?Math.max(0,n-sold):null;
+        const shopSold=registered()&&num(store?.line?.[ix]?.[0])?store.line[ix][0]:null;
+        const halfGap=personal&&quota&&positive(goal)&&num(shopSold)&&num(need)&&!conflict?Math.max(0,plan(goal,50)-shopSold-need):null;
+        const pay=personal?rule.amounts[1]*quota:price(rule,n,goal,who);
+        const now=personal?(num(sold)&&num(shopSold)&&positive(goal)&&!conflict&&shopSold>=sold?sold*rule.amounts[shopSold*2<goal?0:shopSold>=2*goal?2:1]:null):price(rule,sold,goal,who);
+        return {k,i,goal,tag,jan,conflict,quota,n,sold,need,pay,now,rule,halfGap,shopSold};
+      });
+      const raw=sum(items.map(x=>x.pay)), adj=raw===null?null:Math.round(raw*multiplier*100)/100;
+      const actual=sum(items.map(x=>x.now)), units=sum(items.map(x=>x.n)),remain=sum(items.map(x=>x.need));
+      return {items,raw,adj,actual,units,remain,rec,date,live,who,multiplier,half,name:regional?'北一二C':personal?(store.name+' '+(person?.name||'個人示例')):store.name};
+    }
+    function grid(parent,head,cls=''){
+      const tbl=node('table',undefined,cls),hdr=el('thead'),line=el('tr'),body=el('tbody');
+      for(const v of head){const th=el('th',v);th.scope='col';line.append(th);}
+      hdr.append(line);tbl.append(hdr,body);parent.append(tbl);return {body,line};
+    }
+    function addRow(body,cells){
+      const tr=el('tr');
+      cells.forEach((v,i)=>{
+        const cell=el(i?'td':'th'); if(!i)cell.scope='row';
+        if(v!=null&&typeof v==='object')cell.append(v);else cell.textContent=v??'—';
+        tr.append(cell);
+      });
+      body.append(tr);return tr;
+    }
+    const note=(box,txt,cls='w-help')=>box.append(node('div',txt,cls));
+    const two=(main,sub)=>{const v=node('span',main);if(sub)v.append(el('small',sub));return v};
+    const amountGap=(value,f)=>Number.isFinite(value)?Math.max(0,Math.ceil(10000/f)-value):null;
+    const compare=(a,b)=>({N:0,'—':1,Y:2}[yn(a)]-{N:0,'—':1,Y:2}[yn(b)])||((b?.projectedBonus??-1)-(a?.projectedBonus??-1));
+    const lineItems=(s,full=false)=>s.items.map((x,i)=>[full?titles[i]:short[i],fmt(s.live?x.need:x.n)]);
+    function render(){
+      if(!report||!rules)return;
+      generation++;share=null;$('wanMessage').textContent='';$('wanText').hidden=true;$('wanText').value='';
+      const b=$('wanScheme').value==='b',personal=role==='sales',district=role==='supervisor';
+      const stores=report.stores,oldStore=$('wanStore').value;
+      const sorted=[...stores].sort(compare);
+      select('wanStore',sorted.map(s=>[s.name,s.name]),oldStore||p.get('store'));
+      const shop=stores.find(x=>x.name===$('wanStore').value)||sorted[0];
+      const people=report.people.filter(x=>x.store===shop.name).sort(compare);
+      const opts=people.map((r,i)=>[String(i),r.name+' · '+yn(r)+' · '+money(r.projectedBonus)]);
+      select('wanPerson',opts,$('wanPerson').value);
+      const person=personal?people[Number($('wanPerson').value)]:null;
+      $('wanMember').hidden=!personal||!people.length;$('wanPlace').hidden=district;$('wanShared').hidden=personal||district;
+      $('wanPick').hidden=district;
+      for(const k in tabs)$(tabs[k]).setAttribute('aria-pressed',String(k===role));
+      const subject=district?report.region:shop;
+      const s=scenario(role,subject,b,person);
+      const date=report.asOf, total=s.items.filter(x=>x.jan).length;
+      const all=sorted.map(store=>scenario('manager',store,b)), nJan=all.reduce((v,m)=>v+m.items.filter(x=>x.jan).length,0);
+      const liveJan=role==='manager'?nJan===63&&source(report.region,'A57',true).jan:total===7;
+      const stamp=liveJan?'1 月日報目標':!report.goalPreset?'部分目標待補':(role==='manager'?nJan:total)?'部分暫用 12 月':'暫用 12 月目標';
+      const src=$('wanSource'), top=$('wanTop'), matrix=$('wanMatrix'),detail=$('wanDetail'),more=$('wanAll');
+      for(const parent of [src,top,matrix,detail,more])parent.replaceChildren();
+      const same=registered(), sync=same?'兩檔同日 · '+dayLabel(date):!date&&!report.personalAsOf?'尚無 1 月實績，先看整月規劃':'店點 '+dayLabel(date)+' ／ 個人 '+dayLabel(report.personalAsOf)+'，待同日兩檔';
+      src.append(node('span',stamp,'w-badge'+(liveJan?' ok':'')),node('span',sync,same?'':'w-alert'));
+      if(!liveJan&&report.goalPreset)note(src,'12/30 月目標 · A57 暫用舊三星合併組，Reno17 F 暫用 16 F，Find X10／Reno17 暫用 X10。1 月有效目標逐組優先。');
+      if(personal&&!same&&report.personalAsOf)note(src,'只扣個人上線數。店點和個人日期不同，暫停合併試算單價。','w-alert');
+      const mode=b?'B · 入榜最低倍率':'A · 原始獎金';
+      const d=scenario('supervisor',report.region,b),a=d.items[4];
+      const amountLine=m=>m.raw===null?'待補月目標':money(m.raw)+(m.multiplier!==1?' × '+m.multiplier.toFixed(2)+' ＝ '+cash2(m.adj):'');
+      let intro;
+      if(role==='manager'){
+        intro=b?'Pixel、V80 各 200%，另五組各 120%':'前六組各 100%，S26 256G 達 50%';
+        top.append(el('strong',intro));
+        note(top,'九店'+(date?'尚需':'規劃')+'門數 · '+(date?'領獎 N 優先，點店名看明細':'點店名看預估獎金和門數')+'。全區 A57 '+(date?'尚差 '+fmt(a.need)+' 門':'規劃 '+fmt(a.n)+' 門')+'（'+a.quota+'%）。');
+        const g=grid(matrix,['店點',...short,'合計',date?'日報推估':'七組原始',date?'原始差額':'方案金額'],'w-matrix');
+        for(const idx of [9,10])g.line.children[idx].className='w-wide';
+        g.line.children[5].className='w-a57';
+        for(const m of all){
+          const btn=node('button',undefined);btn.type='button';
+          if(date)btn.append(node('span',yn(m.rec),'w-yn'));
+          btn.append(el('span',abbr(m.name)));btn.setAttribute('aria-label','查看'+m.name+'主攻明細');
+          btn.onclick=()=>{$('wanStore').value=m.name;render();$('wanPick').scrollIntoView({block:'start'});};
+          const tr=addRow(g.body,[btn,...m.items.map(x=>fmt(date?x.need:x.n)),fmt(date?m.remain:m.units),date?money(m.rec?.projectedBonus):money(m.raw),date?money(amountGap(m.rec?.projectedBonus,m.multiplier)):money(m.adj)]);
+          tr.dataset.yn=yn(m.rec);if(m.name===shop.name)tr.className='w-on';
+          tr.children[5].className='w-a57';tr.children[8].className='w-group';
+          for(const idx of [9,10])tr.children[idx].className='w-wide';
+        }
+        note(matrix,'Pixel 含 10a、11 Pro／Pro XL／Pro Fold。V80 含 Lite，17F 為 Reno17 F，A6x 含 A7 Pro，R17 含 Find X10，S26 限 256G。'+(date?'「—」為資料不足，差額以日報推估對照本方案所需原始獎金。':'尚未上傳店點日報，不帶入上月銷量、排名或獎金。'));
+      }else if(personal){
+        intro=b?'18 門 · Pixel 與 Find X10／Reno17 各 6 門':'12 門 · Pixel 與 Find X10／Reno17 各 3 門';
+        top.append(el('strong',intro));note(top,'按各組門市達 50% 至未滿 200% 的單價，'+amountLine(s)+'。'+(people.length?'個人明細依 01-08-04 扣除已上線門數。':'個人名單待 01-08-04，先看每人建議配額。'));
+        if(people.length){
+          const gridPeople=grid(matrix,['同仁','領獎','推估','原始差額','待補門數'],'w-matrix');
+          people.forEach((r,i)=>{
+            const m=scenario('sales',shop,b,r),btn=node('button',r.name);btn.type='button';
+            btn.onclick=()=>{$('wanPerson').value=String(i);render();$('wanPick').scrollIntoView({block:'start'});};
+            const tr=addRow(gridPeople.body,[btn,yn(r),money(r.projectedBonus),money(amountGap(r.projectedBonus,s.multiplier)),fmt(m.remain)]);
+            tr.dataset.yn=yn(r);if(r===person)tr.className='w-on';
+          });
+        }
+      }else{
+        intro=b?'全區 A57 達 120%，其餘六組達 100%':'全區七組各達 100%';
+        top.append(el('strong',intro));note(top,'A57 月目標 '+fmt(a.goal)+' 門 → 方案 '+fmt(a.n)+' 門'+(date?'，已上線 '+fmt(a.sold)+'，還差 '+fmt(a.need)+' 門。':'。')+'按督導區彙總列獨立計算。');
+      }
+      detail.append(el('h3',s.name+' · '+mode));
+      if(s.live)note(detail,brief(s.rec,s.multiplier)+' · 排名 '+fmt(s.rec.rank));
+      const t=grid(detail,['主攻機款',personal?'店目標':'月目標','規劃','已售','還差','方案獎金'],'w-detail');
+      for(const x of s.items){
+        const row=addRow(t.body,[two(titles[x.i],x.k==='A6x/A7Pro'?'A6x 限 6G／128G':x.i===0?'不含 11 標準版':null),
+          two(fmt(x.goal),x.jan?'1 月':positive(x.goal)?'暫用':'待補'),
+          two(fmt(x.n),personal?'每門 '+money(x.rule.amounts[1]):x.quota+'%'),
+          fmt(x.sold),node('span',fmt(x.need),'w-value'),money(x.pay)]);
+        if(x.k==='A57')row.className='w-a57';
+      }
+      const end=node('div',undefined,'w-sum w-line');
+      end.append(el('span','方案 '+fmt(s.units)+' 門'+(s.live?' · 尚差 '+fmt(s.remain)+' 門':'')),el('strong',amountLine(s)));
+      detail.append(end);
+      if(s.adj!==null&&s.adj<10000)note(detail,'共店折半後，此方案距萬元仍差 '+money(10000-s.adj)+'。','w-alert');
+      if(s.live&&s.actual!==null)note(detail,'已售七組原始試算 '+money(s.actual)+'。日報推估包含其他組別，配額差額按上表逐組扣除，超額不跨組相抵。');
+      else if(s.live)note(detail,'「—」為缺少實績、目標或同日資料。待補門數僅針對此一搭配。');
+      if(personal){
+        const support=s.items.filter(x=>x.halfGap>0).map(x=>short[x.i]+' '+x.halfGap+' 門');
+        if(s.items.some(x=>x.conflict))note(detail,'兩檔店目標不一致，請核對原檔。受影響組別暫不試算已售獎金。','w-alert');
+        if(support.length)note(detail,'完成個人待補後，店內仍需補到 50% 才能套用上表單價 · '+support.join('、'),'w-alert');
+        note(detail,'個人門數為建議搭配。低於 50% 的組別單價較低，達 200% 另有加碼。排除富邦推介與導引至直營上線。');
+      }else if(district){
+        const x=source(subject,'Pixel11',true);
+        const alt=rules.supervisor.rows.find(t=>t.key==='Pixel11');
+        const extra=plan(x.goal,80),qty=report.region?.line?.[report.models.indexOf('Pixel11')]?.[0];
+        note(detail,'另一種搭配 · 七組各達 100%，再讓 Pixel 11 標準版達 80%（'+fmt(extra)+' 門'+(x.jan?'':'，'+x.tag)+(num(qty)&&num(extra)?'，差 '+Math.max(0,extra-qty)+' 門':'')+'），可加 '+money(alt.amounts[0])+' 起。督導首級為 80%。');
+      }else note(detail,'A57 獨立計獎。S26 限 256G。折半選項僅套用在本頁的店長試算，不改日報原值。');
+      const table=grid(more,['機款組','月目標','來源'],'w-all');
+      for(const r of allRows(rules.manager)){
+        const v=source(subject,r.key,district,person);
+        addRow(table.body,[r.name,fmt(v.goal),v.tag]);
+      }
+      const lines=[['北一二C｜1 月'+label[role]+'萬元主攻',mode],[stamp+' · '+(s.date?'截至 '+dayLabel(s.date):'月初規劃'),s.live?'尚差門數':'規劃門數'],[intro]];
+      if(role==='manager'){
+        lines.push(['店點　'+short.join(' / ')+'　合計']);
+        for(const m of all)lines.push([abbr(m.name)+(date?' '+yn(m.rec):'')+'　'+lineItems(m).map(t=>t[1]).join(' / ')+'　'+fmt(m.live?m.remain:m.units)]);
+        lines.push(['全區 A57 '+a.quota+'% · '+(date?'差 '+fmt(a.need):'規劃 '+fmt(a.n))+' 門']);
+        lines.push(['17F 為 Reno17 F，R17 含 Find X10，S26 限 256G。']);
+        if(s.half)lines.push(['共店折半，須另補足萬元差額。']);
+      }else{
+        lines.push([s.name,s.live?'領獎 '+yn(s.rec)+' · 推估 '+money(s.rec.projectedBonus):'']);
+        for(const [name,n] of lineItems(s,true))lines.push([name,n+' 門']);
+        lines.push(['全月方案 '+fmt(s.units)+' 門',amountLine(s)]);
+        if(personal)lines.push(['每門單價按各組店達 50% 至未滿 200% 試算。']);
+      }
+      if(!liveJan&&report.goalPreset)lines.push(['暫用 12 月目標，A57 參考原三星合併組。']);
+      lines.push(['限前 80% 入榜 · 依正式公告及 D+30 結算']);
+      share={lines,name:'北一二C_Y2701_'+label[role]+'萬元主攻_'+(b?'B':'A')};
+    }
+    function clear(){
+      generation++;share=null;role='manager';
+      for(const id of ['wanStore','wanPerson','wanTop','wanDetail','wanMatrix','wanAll','wanMessage','wanSource'])$(id).replaceChildren();
+      $('wanScheme').value='a';$('wanText').value='';$('wanText').hidden=true;$('wanHalf').checked=false;$('wanMore').open=false;
+    }
+    for(const k in tabs)$(tabs[k]).onclick=()=>{role=k;render()};
+    for(const id of ['wanScheme','wanHalf','wanPerson','wanStore'])$(id).onchange=()=>{if(id==='wanStore')$('wanPerson').replaceChildren();render();};
+    $('wanUpload').onclick=()=>toggleUpload(true);
+    $('wanCopy').onclick=async()=>{
+      if(!share)return;
+      const g=generation,txt=share.lines.map(row=>row.join('　')).join('\n');
+      try{await navigator.clipboard.writeText(txt);if(g===generation)$('wanMessage').textContent='已複製群組提醒。'}
+      catch{if(g!==generation)return;$('wanText').value=txt;$('wanText').hidden=false;$('wanText').select();$('wanMessage').textContent='請複製下方文字。';}
+    };
+    $('wanDownload').onclick=async()=>{
+      if(!share)return;
+      const g=generation,{lines,name}=share;
+      try{
+        const c=el('canvas');c.width=1280;c.height=lines.length*79+42;
+        const a=c.getContext('2d');a.fillStyle='#113f42';a.fillRect(0,0,c.width,c.height);
+        lines.forEach((row,i)=>{
+          const y=20+i*79;
+          a.fillStyle=i<2?'#113f42':i===2?'#c6ecdf':row[0].includes('A57')?'#fff1dd':i%2?'#edf6f4':'#ffffff';
+          a.fillRect(20,y,1240,79);
+          a.font=(i===0?'bold 40px ':'bold 34px ')+'"Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+          a.fillStyle=i<2?'#ffffff':'#123f43';a.textAlign='left';
+          const cells=role==='manager'&&i>=3&&i<=12;
+          if(cells){
+            const [place,values,total]=row[0].split('　');
+            a.fillText(place,46,y+52,174);a.textAlign='center';
+            values.split(' / ').forEach((v,idx)=>{a.fillStyle=idx===4?'#a2460b':'#123f43';a.fillText(v,255+idx*133,y+52,130)});
+            a.fillText(total,1182,y+52,120);
+          }else{
+            a.fillText(row[0],46,y+52,row[1]?695:1180);
+            if(row[1]){a.textAlign='right';a.fillText(row[1],1230,y+52,481);}
+          }
+        });
+        const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(g!==generation)return;if(!blob)throw Error();
+        const url=URL.createObjectURL(blob),link=el('a');link.download=name+'.png';link.href=url;document.body.append(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);$('wanMessage').textContent='已產生萬元主攻圖片。';
+      }catch{if(g===generation)$('wanMessage').textContent='圖片無法產生，請改用複製群組提醒。';}
+    };
+    return {render,clear,pick(k){if(tabs[k])role=k;},refresh(){ $('wanPerson').replaceChildren(); }};
+  })();
+
+  $('sdWanButton').onclick=()=>showPanel('wan');
+  $('waitWan').onclick=()=>{wan.pick(activePanel==='regular'?selectedRole:'manager');showPanel('wan')};
   let revision=null, pending=new Map(), selection=0, busy=false;
   function showPanel(view){
-    if(view==='auto')view=report.asOf?'overview':'rules';
+    if(view==='auto')view='wan';
     activePanel=view;
     const isPlan=view==='plan',isOverview=view==='overview';
     const personal=view==='regular'&&selectedRole==='sales';
@@ -1908,6 +2152,9 @@ const JanuaryImport = (() => {
     $('sdWorkspace').classList.toggle('nine-open',isOverview&&!waiting);
     $('sdRegular').hidden=view!=='regular'||waiting;
     $('janWait').hidden=!waiting;
+    $('sdWanButton').setAttribute('aria-pressed',String(view==='wan'));
+    $('janWan').hidden=view!=='wan';
+    if(view==='wan')wan.render();
     $('janRules').hidden=view!=='rules';
     $('janOther').hidden=view!=='other';
     if(view==='rules')renderRules();
@@ -1936,8 +2183,9 @@ const JanuaryImport = (() => {
   function message(text,error=false){
     const status=$('decUploadStatus');status.textContent=text;status.classList.toggle('error',error);
   }
+  const pairMismatch=()=>pending.size===2&&pending.get('store').part.asOf!==pending.get('personal').part.asOf;
   function updateControls(){
-    filesInput.disabled=busy;publish.disabled=busy||!pending.size||!Number.isSafeInteger(revision);
+    filesInput.disabled=busy;publish.disabled=busy||!pending.size||pairMismatch()||!Number.isSafeInteger(revision);
     reload.disabled=busy||!report;
     const preview=$('decPreview');
     preview.replaceChildren(...Array.from(pending.values(),({part,filename})=>{
@@ -1969,7 +2217,10 @@ const JanuaryImport = (() => {
       }
       if(turn!==selection)return;
       for(const [kind,value] of parts)pending.set(kind,value);
-      message('已辨識日報。請核對下方筆數與日期，再按「確認發布至 1 月」。');
+      if(pairMismatch()){message('兩份日報截至日不同，請重新選取其中一份，兩檔同日才可一起發布。',true);return;}
+      const candidate=pending.get('store')?.part;
+      const numFallback=candidate?[candidate.region,...candidate.stores].reduce((a,s)=>a+s.line.filter(r=>!(r[1]>0)).length,0):0;
+      message((pending.size===2?'兩份同日，已核對九店。':'目前只有一份，請再選另一份或單獨補檔。')+(numFallback?'店點及全區共 '+numFallback+' 個目標空白或為 0，萬元主攻將標示暫用或待補。':'')+'核對下方筆數與日期，再按「確認發布至 1 月」。');
     }catch(e){if(turn===selection){pending.clear();message(e.message,true);}}
     finally{if(turn===selection){filesInput.value='';busy=false;updateControls();}}
   };
@@ -1977,7 +2228,7 @@ const JanuaryImport = (() => {
     if(latest?.period!=='2027-01'||latest.models?.length!==49||latest.stores?.length!==9||!Array.isArray(latest.people)||
         (latest.asOf&&!latest.region)||(latest.personalAsOf&&!latest.people.length))throw Error('1 月日報資料格式不符。');
     const oldScope=$('sdStoreFilter').value;
-    report=latest;revision=version;
+    report=latest;revision=version;wan.refresh();
     if(report.asOf){
       JanuaryStoreBoard.bind(report,rules.manager);
       window.JanuaryTargetUI.bind(report,rules.manager,JanuaryStoreBoard.modelKey,p.get('store'));
@@ -1989,13 +2240,13 @@ const JanuaryImport = (() => {
     render(selectedRole);updateControls();
   }
   publish.onclick=async()=>{
-    if(busy||!pending.size||!report)return;
+    if(busy||!pending.size||!report||pairMismatch()||!Number.isSafeInteger(revision))return;
     const turn=++selection;busy=true;updateControls();message('正在發布…');
     try{
       const saved=await get('n12c-bonus-january-sd/publish',{revision,parts:Array.from(pending.values(),x=>x.part)});
       if(turn!==selection)return;
-      if(!report.asOf&&saved.report.asOf)activePanel='overview';else if(!report.personalAsOf&&saved.report.personalAsOf&&!saved.report.asOf){activePanel='regular';selectedRole='sales'}
-      applyReport(saved.report,saved.revision);pending.clear();message('發布完成。上方日期及看板已更新。');
+      if(activePanel!=='wan'&&!report.asOf&&saved.report.asOf)activePanel='overview';else if(activePanel!=='wan'&&!report.personalAsOf&&saved.report.personalAsOf&&!saved.report.asOf){activePanel='regular';selectedRole='sales'}
+      applyReport(saved.report,saved.revision);pending.clear();message(report.asOf&&report.asOf===report.personalAsOf?'兩份同日，萬元主攻與日報已更新。':'已發布單份日報。請補同日另一份，兩檔同日再合併試算。');
     }catch(e){if(turn===selection){if(e.status===401||e.status===403)return reset(e.message);if(e.status===409)revision=null;message(e.message,true);}}
     finally{if(turn===selection){busy=false;updateControls();}}
   };

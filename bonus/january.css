@@ -122,3 +122,104 @@ header button{padding:6px 10px}
 #guideTable :is(th,td){padding:8px 5px;font-size:.9rem}
 #guideTable th:first-child{min-width:0;width:53%}
 }
+
+#sdWorkspace #janWan{font-variant-numeric:tabular-nums;margin:14px 0 0;--wo:#8c420c;--wg:#046550;--wd:#113f42;--wr:#a32c3a;--wm:#4d676b}
+#janWan :is(button,select){font-size:1rem;min-height:42px}
+.w-title,.w-ctrl,.w-actions,.w-tabs,.w-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.w-title,.w-line{justify-content:space-between}
+.w-ctrl{margin:12px 0}
+.w-ctrl label{font-weight:700;display:flex;gap:7px;align-items:center}
+#wanUpload{margin-left:auto;color:var(--wg);border-color:#aacfc4}
+.w-tabs{gap:2px;background:#e9f3f1;border-radius:10px;padding:3px}
+.w-tabs button{border:0;background:transparent;border-radius:8px;min-width:82px}
+.w-tabs [aria-pressed=true]{background:var(--wg);color:white}
+#wanScheme{font-weight:700;color:var(--wd)}
+#wanDownload{background:var(--wd);color:white}
+#wanMessage:not(:empty),#wanText{padding:7px;background:#eaf6ef;color:#0b5b4c;width:100%;border:0;margin:6px 0}
+#wanText{height:180px;font-size:1rem}
+#wanSource{font-size:.96rem;font-weight:600;color:var(--wm);margin-bottom:10px}
+#wanSource .w-alert,.w-alert{color:var(--wo);font-weight:700}
+.w-badge{display:inline-block;border-radius:5px;background:#ffefcb;padding:3px 8px;color:var(--wo);font-weight:800;text-align:center;margin-right:6px}
+.w-badge.ok{color:var(--wg);background:#d9f2e5}
+#wanTop{padding:12px 16px;background:#e9f6f1;line-height:1.6;border-radius:10px;margin-bottom:12px;color:#225850}
+#wanTop strong{color:var(--wg);font-size:1.08rem}
+#janWan h3{margin:5px 0 9px;font-size:1.16rem}
+#janWan .w-help,#janWan .w-notes{font-size:.95rem;line-height:1.55;color:var(--wm);margin:7px 0}
+#janWan .w-notes{border-top:1px solid #d5e4e2;padding-top:10px}
+#janWan table{width:100%;min-width:0;border-spacing:0;border-collapse:collapse;white-space:normal;font-size:1rem;line-height:1.4}
+#janWan :is(th,td){text-align:right;padding:9px 12px;border-bottom:1px solid #d4e5e1;color:var(--wd);background:transparent;white-space:normal}
+#janWan th:first-child{text-align:left}
+#janWan thead th{background:var(--wd);color:white;font-size:.94rem;white-space:nowrap}
+#janWan tbody tr:nth-child(even){background:#f3f8f7}
+#janWan tbody tr[data-yn=N]{background:#fff3f1}
+#janWan tbody tr.w-on{background:#e2f4f0}
+#janWan .w-matrix button{padding:0;color:var(--wg);background:none;border:none;text-decoration:underline;text-underline-offset:3px;min-height:25px}
+#janWan .w-matrix th,#janWan .w-matrix td{padding:6px 7px;font-weight:650}
+#janWan .w-a57{background:#fff1d9;color:#8b3e09;font-weight:850}
+#janWan thead .w-a57{background:#915117;color:white}
+#janWan .w-group{color:var(--wg);font-weight:800}
+#janWan .w-yn{display:inline-block;min-width:22px;text-align:center;color:var(--wm)}
+#janWan [data-yn=N] .w-yn{color:var(--wr)}
+#janWan .w-detail th small,#janWan .w-detail td small{display:block;font-size:.86rem;font-weight:500;color:var(--wm);margin-top:2px}
+#janWan .w-detail th:first-child{width:38%}
+#janWan .w-value{font-weight:850;font-size:1.13em;color:var(--wg)}
+#wanPick{border-top:1px solid var(--border);margin:15px 0 10px;padding-top:14px;scroll-margin-top:15px}
+#wanDetail .w-sum{padding:12px 14px;background:#143e42;color:#fff;margin:0 0 10px;border-radius:0 0 8px 8px}
+#wanDetail .w-sum strong{color:#ffdfa4}
+#wanMore{margin:16px 0}
+#wanMore summary{font-weight:750;color:var(--wg)}
+#wanAll{max-height:380px;overflow:auto;margin:10px 0}
+#wanAll thead th{position:sticky;top:0}
+#wanHalf{width:18px;height:18px}
+#wanShared{font-size:.95rem;font-weight:500}
+#wanMember select{max-width:275px}
+@media(max-width:760px){
+ #sdWorkspace #sdRoleGroup{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 0}
+ #sdWorkspace #sdRoleGroup button[id]{grid-row:auto;grid-column:span 1;min-height:39px;font-size:clamp(.81rem,3.45vw,1rem);padding:5px 1px}
+ #sdWorkspace #sdRoleGroup #sdPlanButton,#sdWorkspace #sdRoleGroup #sdOverviewButton{grid-column:span 1}
+ #sdWorkspace #janWan{margin-top:10px}
+ #janWan .w-ctrl{gap:6px;margin:8px 0}
+ #janWan .w-actions{gap:4px}
+ #janWan button,#janWan .w-actions button{font-size:.87rem;padding:5px 8px;min-height:37px}
+ #janWan .w-tabs{order:0;flex:1;flex-wrap:nowrap}
+ #janWan .w-tabs button{flex:1;min-width:0}
+ #wanScheme{order:2;width:100%;padding:5px 8px}
+ #wanSource,#janWan .w-help,#janWan .w-notes{font-size:.86rem}
+ #wanTop{padding:9px 10px;font-size:.91rem}
+ #wanTop strong{font-size:.98rem}
+ #janWan h3{font-size:1.05rem}
+ #janWan table{font-size:.9rem}
+ #janWan :is(th,td),#janWan .w-matrix :is(th,td){padding:7px 4px}
+ #janWan thead th,#janWan .w-detail th small,#janWan .w-detail td small{font-size:.82rem}
+ #janWan .w-matrix thead th{font-size:clamp(.7rem,3.12vw,.86rem)}
+ #janWan .w-matrix th:first-child{white-space:nowrap}
+ #janWan .w-matrix :is(th,td){text-align:center;padding:6px 2px}
+ #janWan .w-matrix button{font-size:clamp(.8rem,3.6vw,.92rem);padding:0 1px}
+ #janWan .w-yn{min-width:12px}
+ #janWan .w-matrix .w-wide{display:none}
+ #wanPick label,#wanPick select{font-size:.94rem}
+ #wanPick label{max-width:100%}
+ #wanMember select{max-width:64vw}
+ #wanDetail .w-sum{font-size:.93rem}
+ #janWan .w-detail th:first-child{width:33%;overflow-wrap:anywhere}
+ #janWan .w-detail td{white-space:nowrap}
+ #janWan .w-detail thead th{white-space:normal}
+}
+@media(max-width:430px){
+ #janWan .w-title{gap:5px}
+ #janWan .w-title h2{font-size:1rem}
+ #janWan .w-actions button{padding:4px 6px;font-size:.79rem}
+ #janWan .w-detail td{padding:6px 2px}
+}
+@media(max-width:760px){
+ #sdWorkspace #sdRoleGroup :is(#sdWanButton,#sdRulesButton,#sdOtherButton,#sdManager,#sdSales,#sdSupervisor,#sdOverviewButton,#sdPlanButton){grid-row:auto;grid-column:span 1;font-size:clamp(.81rem,3.45vw,1rem);padding:5px 1px;min-height:39px}
+ #janWan .w-matrix :is(td,th){min-width:0}
+ #janWan .w-matrix td.w-wide,#janWan .w-matrix th.w-wide{display:none}
+ #wanAll th:first-child{overflow-wrap:anywhere;max-width:48vw}
+ #janWan .w-detail th:first-child{width:auto}
+ #janWan .w-detail :is(td,th){text-align:center}
+ #janWan .w-detail th:first-child{text-align:left}
+}
+#janWan .w-help + .w-help{margin-top:4px}
+#wanTop .w-help{margin:3px 0 0}
+#janWan .w-matrix .w-on .w-a57,#janWan .w-matrix tbody .w-a57,#janWan .w-detail tbody .w-a57{background:#fff0d2}

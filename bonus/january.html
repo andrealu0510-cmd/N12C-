@@ -77,12 +77,12 @@
 .dec-import-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .dec-file-label{font-weight:700}.dec-file-label input{display:block;font-size:14px;margin-top:4px;max-width:100%}
 #decPreview{padding-left:22px;margin:8px 0;overflow-wrap:anywhere}#decUploadStatus:empty{display:none}
-</style><link rel="stylesheet" href="december-target.css?v=1223-1"><link rel="stylesheet" href="december-overview.css?v=1223-1"><link rel="stylesheet" href="january.css?v=2701-2"></head><body>
+</style><link rel="stylesheet" href="december-target.css?v=1223-1"><link rel="stylesheet" href="december-overview.css?v=1223-1"><link rel="stylesheet" href="january.css?v=2701-3"></head><body>
 <header><a href="../portal/">工作窗口</a><b>北一二C｜台獎工作台</b><a href="november.html?period=2026-12&amp;admin=1">12 月台獎</a><button id="logout" hidden>登出</button></header>
 <main>
 <section id="login" class="login">
 <small>北一二C　／　2027 年 1 月</small><h1 id="loginTitle">DS 競賽管理</h1>
-<p>使用原台獎管理員帳號，查閱本月辦法、上傳日報及安排九店追分。</p>
+<p>使用原台獎管理員帳號，查閱本月辦法、每天上傳兩份日報，查看九店與三職級萬元主攻。</p>
 <form id="loginForm"><label id="employeeWrap">管理員員編<input id="employee" autocomplete="username" inputmode="numeric" required></label>
 <label>密碼<div class="password"><input id="password" type="password" autocomplete="current-password" maxlength="128" required><button id="togglePassword" type="button">顯示</button></div></label>
 <button id="loginSubmit" class="primary">登入 1 月台獎</button><p id="loginError" class="error" role="alert"></p></form>
@@ -93,7 +93,7 @@
 <div class="jan-state"><strong>簽核中</strong> 依 12/31 版試算，正式獎金依核定公告及 D+30 結算。<span>僅供內部使用</span></div>
 <section class="dec-import" id="decImport" hidden aria-labelledby="decImportTitle">
 <h2 id="decImportTitle">上傳 1 月日報</h2>
-<p>選擇 01-08-03 店點或 01-08-04 個人 Excel，可一次選兩份。單獨發布時只更新該份日報。</p>
+<p>每天選取同一截至日的 01-08-03 店點及 01-08-04 個人 Excel，再確認發布。可分次選檔。單獨補檔只會更新該份，兩檔同日才合併試算。</p>
 <div class="dec-import-actions">
 <label class="dec-file-label">選擇日報檔案<input id="decReportFiles" type="file" accept=".xlsx,.xlsm" multiple></label>
 <button type="button" id="decPublish" class="primary" disabled>確認發布至 1 月</button>
@@ -102,15 +102,44 @@
 <p id="decUploadStatus" role="status" aria-live="polite"></p>
 </section>
 <div class="sd-role-group" id="sdRoleGroup" role="group" aria-label="選擇獎勵對象或追分試算">
+<button type="button" id="sdWanButton" aria-pressed="false" aria-controls="janWan">萬元主攻</button>
+<button type="button" id="sdManager" aria-pressed="true">店長</button>
+<button type="button" id="sdSales" aria-pressed="false">同仁</button>
+<button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
+<button type="button" id="sdOverviewButton" aria-pressed="false" aria-controls="sdOverview">九店總覽</button>
+<button type="button" id="sdPlanButton" aria-pressed="false" aria-controls="sdTarget">單店試算</button>
 <button type="button" id="sdRulesButton" aria-pressed="false">手機級距</button>
 <button type="button" id="sdOtherButton" aria-pressed="false">競賽速查</button>
-<button type="button" id="sdManager" aria-pressed="true">店長</button>
-<button type="button" id="sdSupervisor" aria-pressed="false">督導</button>
-<button type="button" id="sdSales" aria-pressed="false">同仁</button>
-<button type="button" id="sdPlanButton" aria-pressed="false" aria-controls="sdTarget">單店追分試算</button>
-<button type="button" id="sdOverviewButton" aria-pressed="false" aria-controls="sdOverview">九店追分總覽</button>
 </div>
+<section id="janWan" hidden aria-labelledby="wanTitle">
+  <div class="w-title">
+    <h2 id="wanTitle">七組機款 · 萬元主攻</h2>
+    <div class="w-actions"><button type="button" id="wanCopy">複製群組提醒</button><button type="button" id="wanDownload">下載圖片</button></div>
+  </div>
+  <div class="w-ctrl">
+    <div class="w-tabs" role="group" aria-label="萬元追分對象">
+      <button type="button" id="wanManager">店長</button><button type="button" id="wanSales">同仁</button><button type="button" id="wanSupervisor">督導</button>
+    </div>
+    <select id="wanScheme" aria-label="萬元目標">
+      <option value="a">A　原始獎金破萬</option><option value="b">B　入榜最低倍率折算破萬</option>
+    </select>
+    <button type="button" id="wanUpload">上傳兩份日報</button>
+  </div>
+  <div id="wanMessage" role="status"></div><textarea readonly id="wanText" hidden aria-label="群組文字"></textarea>
+  <div id="wanSource"></div>
+  <div id="wanTop"></div>
+  <div id="wanMatrix"></div>
+  <div id="wanPick" class="w-ctrl">
+    <label id="wanPlace">門市 <select id="wanStore"></select></label>
+    <label id="wanMember">同仁 <select id="wanPerson"></select></label>
+    <label id="wanShared"><input type="checkbox" id="wanHalf"> 共店店長折半</label>
+  </div>
+  <div id="wanDetail"></div>
+  <details id="wanMore"><summary>查其他機款月目標與暫用來源</summary><div id="wanAll"></div></details>
+  <aside class="w-notes">1 月專案機依各組計算，不含空機、moto 另案或其他競賽。達標門數無條件進位，按實際跨到的級距試算。各職級手機競賽總獎金前 80% 才能領本項獎金，依正式公告及 D+30 結算。</aside>
+</section>
 <section id="janWait" hidden>
+<button type="button" id="waitWan">先看萬元主攻與預設門數</button>
 <h2 id="janWaitTitle">等待 1 月日報</h2><p id="janWaitInfo"></p>
 <div id="janWaitShops"></div>
 <button type="button" class="primary" id="waitUpload">選擇日報</button>
@@ -270,4 +299,4 @@
 </div>
 </section></main>
 <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden>
-<script src="parser.js?v=1206-1"></script><script src="january.js?v=2701-2"></script></body></html>
+<script src="parser.js?v=1206-1"></script><script src="january.js?v=2701-3"></script></body></html>
